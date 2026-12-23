@@ -354,7 +354,7 @@
           "value": "CryptoBear"
         }
       ],
-      "isLegacy": true,
+      "isLegacy": false,
       "isAnimated": false,
       "hasHat": false,
       "hasGlasses": false,
@@ -850,7 +850,7 @@
           "value": "29"
         }
       ],
-      "isLegacy": true,
+      "isLegacy": false,
       "isAnimated": false,
       "hasHat": false,
       "hasGlasses": false,
@@ -982,7 +982,7 @@
           "value": "27"
         }
       ],
-      "isLegacy": true,
+      "isLegacy": false,
       "isAnimated": false,
       "hasHat": false,
       "hasGlasses": false,

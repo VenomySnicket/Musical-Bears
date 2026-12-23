@@ -112,7 +112,7 @@ export function RosterModal() {
                   onClick={() => verifyDemoWallet('Widowpain', '0x2eac...a50c', (n) => [13, 17, 18, 105, 111, 117, 118].includes(n), 3, 2)}
                   className="rounded-md bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-300 hover:bg-amber-500/30"
                 >
-                  Widowpain (Legacy #18)
+                  Widowpain (Legacy #118)
                 </button>
                 <button
                   onClick={() => verifyDemoWallet('Dread Frostbite', '0x6d54...7234', (n) => [1, 29, 34, 74, 95, 96].includes(n), 2, 5)}

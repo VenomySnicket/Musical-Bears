@@ -713,15 +713,15 @@ export function PuzzleTundraScene() {
         </group>
       ))}
 
-      {/* Judge Phillip Stenogra-Mech Boss (North Ridge Showdown) */}
+      {/* Judge Phillip Stenogra-Mech Boss (North Ridge Showdown) — #18 is a regular bear (#118 is her Legacy bear) */}
       {!bossDefeated && (
         <group ref={bossGroupRef} position={[0, getTundraHeight(0, -23.5), -23.5]} scale={[1.28, 1.28, 1.28]}>
           <BearCharacter
             imageUrl={bossBear.imageUrl}
             palette={{ primary: '#64748b', secondary: '#e2e8f0', accent: '#f59e0b', glow: '#fbbf24' }}
             archetype="villain"
-            materialMode="gold"
-            isLegacy
+            materialMode="metal"
+            isLegacy={false}
             speedRef={bossSpeedRef}
           />
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.14, 0]}>
