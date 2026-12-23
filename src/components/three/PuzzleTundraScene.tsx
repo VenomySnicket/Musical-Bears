@@ -411,17 +411,17 @@ export function PuzzleTundraScene() {
       ))}
 
       {/* Sculpted Frost Cavern Awakening Arch behind the player */}
-      <group position={[0, 0, 21]}>
-        <mesh position={[-5.2, 3.6, 0]} castShadow>
-          <dodecahedronGeometry args={[3.8, 0]} />
+      <group position={[0, 0, 24]}>
+        <mesh position={[-7.2, 3.6, 0]} castShadow>
+          <dodecahedronGeometry args={[3.4, 0]} />
           <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <mesh position={[5.2, 3.6, 0]} castShadow>
-          <dodecahedronGeometry args={[3.8, 0]} />
+        <mesh position={[7.2, 3.6, 0]} castShadow>
+          <dodecahedronGeometry args={[3.4, 0]} />
           <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <mesh position={[0, 6.4, -0.5]} castShadow>
-          <dodecahedronGeometry args={[3.9, 0]} />
+        <mesh position={[0, 6.8, -0.5]} castShadow>
+          <dodecahedronGeometry args={[3.6, 0]} />
           <meshStandardMaterial color="#475569" roughness={0.85} flatShading />
         </mesh>
         {/* Warm welcoming cavern braziers */}
@@ -610,7 +610,7 @@ export function PuzzleTundraScene() {
       ))}
 
       {/* Playable Bear */}
-      <group ref={playerGroup} position={[0, 0, 12.5]}>
+      <group ref={playerGroup} position={[0, 0, 6]}>
         <BearCharacter
           imageUrl={selectedBear.imageUrl}
           palette={palette}

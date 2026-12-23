@@ -154,8 +154,8 @@ export function MountainRing({
             <coneGeometry args={[p.r, p.h, 6]} />
             <meshStandardMaterial color={baseColor} roughness={0.92} flatShading />
           </mesh>
-          <mesh position={[0, p.h * 0.78 - 1, 0]}>
-            <coneGeometry args={[p.r * 0.44, p.h * 0.44, 6]} />
+          <mesh position={[0, p.h * 0.785 - 0.88, 0]}>
+            <coneGeometry args={[p.r * 0.485, p.h * 0.445, 6]} />
             <meshStandardMaterial color={snowColor} roughness={0.78} flatShading />
           </mesh>
         </group>
