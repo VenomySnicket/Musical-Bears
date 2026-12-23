@@ -1,7 +1,10 @@
 import { create } from 'zustand';
 import catalogData from '../data/liveCatalog.json';
 import type {
+  BbfFormat,
   BbfObstacle,
+  BbfRole,
+  BbfTeamId,
   BearPalette,
   BodyArchetype,
   BodyMaterial,
@@ -141,20 +144,22 @@ interface GameState {
   splatters: ColorSplatter[];
   addSplatter: (x: number, z: number, color: string, radius?: number) => void;
 
-  // BBF Score & Flag-Snatching
-  bbfScore: [number, number];
-  scoreBbf: (team: 0 | 1, pts?: number) => void;
+  // BBF 4-Team Official Rules (The Paw: A+B vs The Claw: C+D)
+  bbfScore: [number, number, number, number];
+  scoreBbf: (team: BbfTeamId, pts: number) => void;
   resetBbf: () => void;
-  carryingRivalFlag: boolean;
-  setCarryingRivalFlag: (v: boolean) => void;
-  flagsSnatched: number;
-  incrementFlagsSnatched: () => void;
+  bbfFormat: BbfFormat;
+  setBbfFormat: (f: BbfFormat) => void;
+  bbfPlayerRole: BbfRole;
+  setBbfPlayerRole: (r: BbfRole) => void;
+  bbfAllianceUnion: null | 'The Paw' | 'The Claw';
+  setBbfAllianceUnion: (a: null | 'The Paw' | 'The Claw') => void;
+  bbfWinner: null | BbfTeamId;
+  setBbfWinner: (t: null | BbfTeamId) => void;
   wheelchairSurging: boolean;
   setWheelchairSurging: (v: boolean) => void;
   bbfTheme: 'turf' | 'ice' | 'clay' | 'neon';
   setBbfTheme: (t: 'turf' | 'ice' | 'clay' | 'neon') => void;
-  bbfTeamSize: number;
-  setBbfTeamSize: (n: number) => void;
 
   // Puzzle Tundra Biome, Boss Battle & Level Builder
   tundraBiome: 'aurora' | 'sepia' | 'swamp' | 'afterparty';
@@ -321,24 +326,31 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { splatters: next.slice(-54) };
     }),
 
-  bbfScore: [0, 0],
-  scoreBbf: (team, pts = 1) =>
+  bbfScore: [0, 0, 0, 0],
+  scoreBbf: (team, pts) =>
     set((s) => {
-      const next: [number, number] = [s.bbfScore[0], s.bbfScore[1]];
+      const next: [number, number, number, number] = [...s.bbfScore] as [number, number, number, number];
       next[team] += pts;
       return { bbfScore: next };
     }),
-  resetBbf: () => set({ bbfScore: [0, 0], carryingRivalFlag: false }),
-  carryingRivalFlag: false,
-  setCarryingRivalFlag: (carryingRivalFlag) => set({ carryingRivalFlag }),
-  flagsSnatched: 0,
-  incrementFlagsSnatched: () => set((s) => ({ flagsSnatched: s.flagsSnatched + 1 })),
+  resetBbf: () =>
+    set({
+      bbfScore: [0, 0, 0, 0],
+      bbfAllianceUnion: null,
+      bbfWinner: null,
+    }),
+  bbfFormat: 'traditional',
+  setBbfFormat: (bbfFormat) => set({ bbfFormat }),
+  bbfPlayerRole: 'flag',
+  setBbfPlayerRole: (bbfPlayerRole) => set({ bbfPlayerRole }),
+  bbfAllianceUnion: null,
+  setBbfAllianceUnion: (bbfAllianceUnion) => set({ bbfAllianceUnion }),
+  bbfWinner: null,
+  setBbfWinner: (bbfWinner) => set({ bbfWinner }),
   wheelchairSurging: false,
   setWheelchairSurging: (wheelchairSurging) => set({ wheelchairSurging }),
   bbfTheme: 'turf',
   setBbfTheme: (bbfTheme) => set({ bbfTheme }),
-  bbfTeamSize: 11,
-  setBbfTeamSize: (bbfTeamSize) => set({ bbfTeamSize: Math.max(4, Math.min(28, bbfTeamSize)) }),
 
   tundraBiome: 'aurora',
   setTundraBiome: (tundraBiome) => set({ tundraBiome }),

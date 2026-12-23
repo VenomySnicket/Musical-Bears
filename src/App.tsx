@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useGameStore } from './lib/store';
+import { BBF_FORMAT_COUNTS, BBF_ROLE_BELT_COLORS, BBF_TEAMS, type BbfFormat, type BbfRole } from './types';
 import { sampleBearPalette } from './lib/palette';
 import { audioEngine } from './lib/audio';
 import { PuzzleTundraScene } from './components/three/PuzzleTundraScene';
@@ -51,10 +52,14 @@ export default function App() {
   const bossHp = useGameStore((s) => s.bossHp);
   const bossMaxHp = useGameStore((s) => s.bossMaxHp);
   const bossDefeated = useGameStore((s) => s.bossDefeated);
-  const carryingRivalFlag = useGameStore((s) => s.carryingRivalFlag);
+  const bbfFormat = useGameStore((s) => s.bbfFormat);
+  const setBbfFormat = useGameStore((s) => s.setBbfFormat);
+  const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
+  const setBbfPlayerRole = useGameStore((s) => s.setBbfPlayerRole);
+  const bbfAllianceUnion = useGameStore((s) => s.bbfAllianceUnion);
+  const bbfWinner = useGameStore((s) => s.bbfWinner);
+  const resetBbf = useGameStore((s) => s.resetBbf);
   const wheelchairSurging = useGameStore((s) => s.wheelchairSurging);
-  const bbfTeamSize = useGameStore((s) => s.bbfTeamSize);
-  const setBbfTeamSize = useGameStore((s) => s.setBbfTeamSize);
 
   // Sample exact dominant colors from the active bear's OpenSea portrait!
   useEffect(() => {
@@ -207,15 +212,23 @@ export default function App() {
           </div>
         ) : (
           <div className="pointer-events-auto hud-glass flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 text-xs shadow-xl">
-            <div className="font-mono font-bold text-white">
-              <span className="text-sky-300">BLUE {bbfScore[0]}</span>
-              <span className="mx-1.5 text-slate-500">–</span>
-              <span className="text-rose-300">{bbfScore[1]} RED</span>
+            {/* Official 4-Team Scoreboard: The Paw (A+B) vs The Claw (C+D) */}
+            <div className="flex items-center gap-1.5 font-mono font-bold">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">Paw</span>
+              <span style={{ color: BBF_TEAMS[0].color }}>A:{bbfScore[0]}</span>
+              <span style={{ color: BBF_TEAMS[1].color }}>B:{bbfScore[1]}</span>
+              <span className="mx-1 text-slate-600">vs</span>
+              <span className="text-[10px] uppercase tracking-wider text-slate-400">Claw</span>
+              <span style={{ color: BBF_TEAMS[2].color }}>C:{bbfScore[2]}</span>
+              <span style={{ color: BBF_TEAMS[3].color }}>D:{bbfScore[3]}</span>
             </div>
-            {carryingRivalFlag && (
-              <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-black text-white">
-                FLAG CARRIED → GAZEBO (+2)
-              </span>
+            {bbfAllianceUnion && (
+              <button
+                onClick={resetBbf}
+                className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 hover:bg-amber-300"
+              >
+                {bbfAllianceUnion} UNION! {bbfWinner !== null ? `${BBF_TEAMS[bbfWinner].name} Wins` : ''} · Reset
+              </button>
             )}
             {wheelchairSurging && (
               <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
@@ -223,13 +236,30 @@ export default function App() {
               </span>
             )}
             <div className="h-5 w-px bg-white/15" />
+            {/* Elemental Role / Belt Switcher */}
+            <div className="flex items-center gap-1">
+              {(['flag', 'fire', 'water', 'wind', 'flora'] as BbfRole[]).map((role) => (
+                <button
+                  key={role}
+                  onClick={() => setBbfPlayerRole(role)}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold uppercase transition ${
+                    bbfPlayerRole === role ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                  title={`Play as ${role} bear`}
+                >
+                  <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: BBF_ROLE_BELT_COLORS[role] }} />
+                  {role}
+                </button>
+              ))}
+            </div>
+            <div className="h-5 w-px bg-white/15" />
             <button
               onClick={() => setUseWheelchair(!useWheelchair)}
               className={`flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold transition ${
                 useWheelchair ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
               }`}
             >
-              <Accessibility className="h-3.5 w-3.5" /> {useWheelchair ? 'Wheelchair: ON' : 'Wheelchair: OFF'}
+              <Accessibility className="h-3.5 w-3.5" /> {useWheelchair ? 'Chair ON' : 'Chair OFF'}
             </button>
             <button
               onClick={() => setBbfRanked(!bbfRanked)}
@@ -237,18 +267,18 @@ export default function App() {
                 bbfRanked ? 'bg-sky-500 text-slate-950' : 'bg-purple-500 text-white'
               }`}
             >
-              {bbfRanked ? 'Ranked (Clean Field)' : 'Custom (Obstacles)'}
+              {bbfRanked ? 'Ranked' : 'Custom'}
             </button>
             <button
               onClick={() => {
-                const sizes = [11, 15, 20, 28];
-                const next = sizes[(sizes.indexOf(bbfTeamSize) + 1) % sizes.length] ?? 11;
-                setBbfTeamSize(next);
+                const order: BbfFormat[] = ['traditional', 'double', 'triple'];
+                const next = order[(order.indexOf(bbfFormat) + 1) % order.length];
+                setBbfFormat(next);
               }}
               className="rounded-lg bg-white/10 px-2.5 py-1 font-mono font-bold text-emerald-300 hover:bg-white/20"
-              title="Cycle Battle Bear Flag team size"
+              title="Cycle official 4-team match size"
             >
-              {bbfTeamSize}v{bbfTeamSize} ({bbfTeamSize * 2})
+              {BBF_FORMAT_COUNTS[bbfFormat].label}
             </button>
             {!bbfRanked && (
               <>
@@ -257,7 +287,7 @@ export default function App() {
                     addBbfObstacle({
                       kind: (['pillar', 'bounce', 'wall'] as const)[Math.floor(Math.random() * 3)],
                       x: Math.round((Math.random() - 0.5) * 28),
-                      z: Math.round((Math.random() - 0.5) * 16),
+                      z: Math.round((Math.random() - 0.5) * 28),
                       color: ['#38bdf8', '#22c55e', '#f59e0b', '#e879f9'][Math.floor(Math.random() * 4)],
                     })
                   }

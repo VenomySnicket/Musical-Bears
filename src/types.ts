@@ -70,6 +70,52 @@ export interface BbfObstacle {
   color: string;
 }
 
+export type BbfRole = 'flag' | 'fire' | 'water' | 'wind' | 'flora';
+export type BbfTeamId = 0 | 1 | 2 | 3;
+export type BbfFormat = 'traditional' | 'double' | 'triple';
+
+export interface BbfTeamConfig {
+  id: BbfTeamId;
+  letter: 'A' | 'B' | 'C' | 'D';
+  name: string;
+  alliance: 'The Paw' | 'The Claw';
+  color: string;
+  primary: string;
+  secondary: string;
+  cornerX: number;
+  cornerZ: number;
+}
+
+export const BBF_TEAMS: BbfTeamConfig[] = [
+  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -17, cornerZ: 12 },
+  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -17, cornerZ: -12 },
+  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 17, cornerZ: -12 },
+  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 17, cornerZ: 12 },
+];
+
+export const BBF_ROLE_BELT_COLORS: Record<BbfRole, string> = {
+  flag: '#facc15',  // Yellow belt
+  fire: '#ef4444',  // Red belt
+  water: '#3b82f6', // Blue belt
+  wind: '#e2e8f0',  // Silver belt
+  flora: '#22c55e', // Green belt
+};
+
+export const BBF_ROLE_LABELS: Record<BbfRole, string> = {
+  flag: 'Flag Bear',
+  fire: 'Fire Bear',
+  water: 'Water Bear',
+  wind: 'Wind Bear',
+  flora: 'Flora Bear',
+};
+
+/** Official counts on field per team (excluding coaches/assistants & pro subs). */
+export const BBF_FORMAT_COUNTS: Record<BbfFormat, { label: string; fire: number; water: number; wind: number; flora: number; perTeam: number }> = {
+  traditional: { label: '6v6v6v6 (24)', fire: 1, water: 1, wind: 1, flora: 2, perTeam: 6 },
+  double: { label: '11v11v11v11 (44)', fire: 2, water: 2, wind: 2, flora: 4, perTeam: 11 },
+  triple: { label: '16v16v16v16 (64)', fire: 3, water: 3, wind: 3, flora: 6, perTeam: 16 },
+};
+
 export interface MerchItem {
   id: string;
   name: string;

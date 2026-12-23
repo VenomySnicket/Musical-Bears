@@ -3,20 +3,38 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, RoundedBox, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
+import {
+  BBF_FORMAT_COUNTS,
+  BBF_ROLE_BELT_COLORS,
+  BBF_TEAMS,
+  type BbfRole,
+  type BbfTeamId,
+} from '../../types';
 import { audioEngine } from '../../lib/audio';
 import { BearCharacter } from './BearCharacter';
 import { MountainRing, SkyDome } from './Atmosphere';
 import { createChampionshipFieldSet, createShingleRoofTexture } from './ProceduralTextures';
 
-// Fixed regulation field size (ALWAYS identical for Ranked & Custom maps)
-const FIELD_W = 44;
-const FIELD_L = 26;
-const HILL_MAX_H = 1.45;
+// Fixed regulation 4-corner Puzzle Tundra square (scaled from official 100×100 yd box; 70 yds corner→center)
+const FIELD_SIZE = 44;
+const HALF = FIELD_SIZE / 2;
+const HILL_MAX_H = 1.5;
 
-/** Very short, gradual hill peaking at the Union Zone Gazebo (0, 0). */
+/** Very short, gradual hill peaking at the central Union Zone Gazebo (0, 0). */
 function getHillHeight(x: number, z: number) {
-  const distSq = (x / 18) ** 2 + (z / 12) ** 2;
+  const distSq = (x / 18) ** 2 + (z / 18) ** 2;
   return HILL_MAX_H * Math.exp(-distSq * 1.45);
+}
+
+/** Official elemental reset rules from Battle Bear Flag (Game) wiki. */
+function canReset(attacker: BbfRole, target: BbfRole): boolean {
+  if (attacker === 'flag') return false; // Flag Bear is defenseless
+  if (target === 'flag') return true; // Any elemental bear can reset Flag Bear
+  if (attacker === 'fire') return target === 'fire' || target === 'flora';
+  if (attacker === 'water') return target === 'fire' || target === 'wind';
+  if (attacker === 'wind') return target === 'fire' || target === 'flora';
+  if (attacker === 'flora') return target === 'water';
+  return false;
 }
 
 function useKeyboard() {
@@ -38,18 +56,34 @@ function useKeyboard() {
   return keys;
 }
 
+interface RosterEntry {
+  key: string;
+  teamId: BbfTeamId;
+  role: BbfRole;
+  bear: (typeof CATALOG.bears)[number];
+  homeX: number;
+  homeZ: number;
+  phase: number;
+  radius: number;
+  wheelchair: boolean;
+  koala: boolean;
+}
+
 export function BattleBearFlagScene() {
   const { camera } = useThree();
   const keys = useKeyboard();
   const playerGroup = useRef<THREE.Group>(null);
-  const playerPos = useRef(new THREE.Vector3(-12, getHillHeight(-12, 0), 2));
+  const playerPos = useRef(new THREE.Vector3(-15, getHillHeight(-15, 10), 10));
   const playerVel = useRef(new THREE.Vector3(0, 0, 0));
-  const playerYaw = useRef(Math.PI / 2);
+  const playerYaw = useRef(Math.PI * 0.75);
   const speedRef = useRef(0);
   const botRefs = useRef<Array<THREE.Group | null>>([]);
-  const botSpeedRefs = useRef([{ current: 3.4 }, { current: 3.6 }]);
-  const captureCooldown = useRef(0);
+  const botSpeedRefs = useRef([{ current: 3.1 }, { current: 3.4 }, { current: 2.8 }]);
+  const tagCooldown = useRef(0);
+  const unionCooldown = useRef(0);
+  const burnTimer = useRef(0);
   const gazeboFlagRef = useRef<THREE.Mesh>(null);
+  const surgeRef = useRef(false);
 
   const selectedBear = useGameStore((s) => s.selectedBear);
   const palette = useGameStore((s) => s.palette);
@@ -60,13 +94,14 @@ export function BattleBearFlagScene() {
   const useWheelchair = useGameStore((s) => s.useWheelchair);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
   const bbfObstacles = useGameStore((s) => s.bbfObstacles);
+  const bbfFormat = useGameStore((s) => s.bbfFormat);
+  const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
+  const bbfAllianceUnion = useGameStore((s) => s.bbfAllianceUnion);
+  const setBbfAllianceUnion = useGameStore((s) => s.setBbfAllianceUnion);
+  const setBbfWinner = useGameStore((s) => s.setBbfWinner);
   const scoreBbf = useGameStore((s) => s.scoreBbf);
-  const carryingRivalFlag = useGameStore((s) => s.carryingRivalFlag);
-  const setCarryingRivalFlag = useGameStore((s) => s.setCarryingRivalFlag);
-  const incrementFlagsSnatched = useGameStore((s) => s.incrementFlagsSnatched);
   const setWheelchairSurging = useGameStore((s) => s.setWheelchairSurging);
   const bbfTheme = useGameStore((s) => s.bbfTheme);
-  const bbfTeamSize = useGameStore((s) => s.bbfTeamSize);
   const setToast = useGameStore((s) => s.setToast);
   const addSplatter = useGameStore((s) => s.addSplatter);
   const splatters = useGameStore((s) => s.splatters);
@@ -86,12 +121,10 @@ export function BattleBearFlagScene() {
 
   const fieldSet = useMemo(() => createChampionshipFieldSet(), []);
   const roofTex = useMemo(() => createShingleRoofTexture('#0284c7', '#7dd3fc'), []);
-  const surgeRef = useRef(false);
-  const snatchCd = useRef(0);
 
-  // Build gradual-hill regulation field geometry
+  // Build square 4-corner Puzzle Tundra geometry with gradual central hill
   const fieldGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(FIELD_W, FIELD_L, 44, 28);
+    const geo = new THREE.PlaneGeometry(FIELD_SIZE, FIELD_SIZE, 44, 44);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -103,57 +136,55 @@ export function BattleBearFlagScene() {
     return geo;
   }, []);
 
-  // Build massive multi-squad Blue & Red teams using real OpenSea portraits
-  const squadBears = useMemo(() => {
-    const all: Array<{
-      key: string;
-      team: 'blue' | 'red';
-      bear: (typeof CATALOG.bears)[number];
-      baseX: number;
-      baseZ: number;
-      ampX: number;
-      ampZ: number;
-      phase: number;
-      wheelchair: boolean;
-      koala: boolean;
-    }> = [];
+  // Build official 4-team rosters (The Paw: A+B vs The Claw: C+D)
+  const squadBears = useMemo<RosterEntry[]>(() => {
+    const counts = BBF_FORMAT_COUNTS[bbfFormat];
     const pool = CATALOG.bears;
-    // Blue allies (player fills slot 0)
-    for (let i = 1; i < bbfTeamSize; i++) {
-      const lane = (i % 5) - 2;
-      const depth = Math.floor(i / 5);
-      all.push({
-        key: `blue-${i}`,
-        team: 'blue',
-        bear: pool[(i * 3) % pool.length],
-        baseX: -16 + depth * 4.5,
-        baseZ: lane * 4.4,
-        ampX: 2.2 + (i % 3) * 0.8,
-        ampZ: 1.6 + (i % 2) * 0.9,
-        phase: i * 1.15,
-        wheelchair: i % 4 === 0,
-        koala: i % 7 === 0,
+    const entries: RosterEntry[] = [];
+    let seed = 0;
+
+    BBF_TEAMS.forEach((team) => {
+      const roles: BbfRole[] = ['flag'];
+      for (let i = 0; i < counts.fire; i++) roles.push('fire');
+      for (let i = 0; i < counts.water; i++) roles.push('water');
+      for (let i = 0; i < counts.wind; i++) roles.push('wind');
+      for (let i = 0; i < counts.flora; i++) roles.push('flora');
+
+      // Player fills Team A's chosen role slot (first match skipped)
+      let skippedPlayerSlot = false;
+      roles.forEach((role, idx) => {
+        if (team.id === 0 && !skippedPlayerSlot && role === bbfPlayerRole) {
+          skippedPlayerSlot = true;
+          return;
+        }
+        const angle = (idx / roles.length) * Math.PI * 2;
+        const spread = role === 'flag' ? 1.8 : 4.2 + (idx % 3) * 1.4;
+        const toCenterX = -Math.sign(team.cornerX);
+        const toCenterZ = -Math.sign(team.cornerZ);
+        const forward = role === 'flag' ? 1.5 : role === 'flora' ? 4.5 : 8.5;
+        entries.push({
+          key: `${team.letter}-${role}-${idx}`,
+          teamId: team.id,
+          role,
+          bear: pool[(seed++ * 3 + team.id * 5) % pool.length],
+          homeX: team.cornerX + toCenterX * forward + Math.cos(angle) * spread * 0.65,
+          homeZ: team.cornerZ + toCenterZ * forward + Math.sin(angle) * spread * 0.65,
+          phase: seed * 1.13,
+          radius: role === 'flag' ? 2.1 : role === 'wind' ? 4.2 : 3.0,
+          wheelchair: role === 'flag' ? team.id % 2 === 1 : idx % 5 === 0,
+          koala: seed % 11 === 0,
+        });
       });
-    }
-    // Red opponents
-    for (let i = 0; i < bbfTeamSize; i++) {
-      const lane = (i % 5) - 2;
-      const depth = Math.floor(i / 5);
-      all.push({
-        key: `red-${i}`,
-        team: 'red',
-        bear: pool[(i * 5 + 2) % pool.length],
-        baseX: 16 - depth * 4.5,
-        baseZ: lane * 4.4,
-        ampX: 2.4 + (i % 3) * 0.8,
-        ampZ: 1.8 + (i % 2) * 0.8,
-        phase: i * 1.37 + 0.8,
-        wheelchair: i % 4 === 1,
-        koala: i % 6 === 0,
-      });
-    }
-    return all;
-  }, [bbfTeamSize]);
+    });
+
+    return entries;
+  }, [bbfFormat, bbfPlayerRole]);
+
+  // Reset player position when switching back to BBF or format
+  useEffect(() => {
+    playerPos.current.set(-15, getHillHeight(-15, 10), 10);
+    burnTimer.current = 0;
+  }, [bbfFormat]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -164,16 +195,20 @@ export function BattleBearFlagScene() {
       gazeboFlagRef.current.rotation.y = Math.sin(t * 4.2) * 0.22;
     }
 
-    // Wheelchair Mode = slower top speed + steady hill climb + downhill surge + tighter pivot!
+    if (burnTimer.current > 0) {
+      burnTimer.current = Math.max(0, burnTimer.current - dt);
+    }
+
+    // Wheelchair Mode = slower top speed + tighter pivot + downhill surge
     const distFromCenter = Math.hypot(playerPos.current.x, playerPos.current.z);
     const movingOutward = playerPos.current.x * playerVel.current.x + playerPos.current.z * playerVel.current.z > 0;
-    const downhillBonus = useWheelchair && movingOutward && distFromCenter < 11 ? 3.2 : 0;
+    const downhillBonus = useWheelchair && movingOutward && distFromCenter < 13 ? 3.2 : 0;
     const surgingNow = downhillBonus > 0 && Math.hypot(playerVel.current.x, playerVel.current.z) > 5.0;
     if (surgingNow !== surgeRef.current) {
       surgeRef.current = surgingNow;
       setWheelchairSurging(surgingNow);
     }
-    const baseSpeed = (useWheelchair ? 6.4 : 9.4) + downhillBonus;
+    const baseSpeed = (useWheelchair ? 6.5 : 9.6) + downhillBonus;
     const turnLerp = useWheelchair ? 0.36 : 0.2;
 
     const fwd = new THREE.Vector3();
@@ -183,10 +218,12 @@ export function BattleBearFlagScene() {
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
 
     const move = new THREE.Vector3();
-    if (k['KeyW'] || k['ArrowUp']) move.add(fwd);
-    if (k['KeyS'] || k['ArrowDown']) move.sub(fwd);
-    if (k['KeyD'] || k['ArrowRight']) move.add(right);
-    if (k['KeyA'] || k['ArrowLeft']) move.sub(right);
+    if (burnTimer.current <= 0) {
+      if (k['KeyW'] || k['ArrowUp']) move.add(fwd);
+      if (k['KeyS'] || k['ArrowDown']) move.sub(fwd);
+      if (k['KeyD'] || k['ArrowRight']) move.add(right);
+      if (k['KeyA'] || k['ArrowLeft']) move.sub(right);
+    }
 
     if (move.lengthSq() > 0.001) {
       move.normalize();
@@ -202,8 +239,8 @@ export function BattleBearFlagScene() {
       playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, 0, 0.22);
     }
 
-    playerPos.current.x = Math.max(-FIELD_W / 2 + 1.5, Math.min(FIELD_W / 2 - 1.5, playerPos.current.x + playerVel.current.x * dt));
-    playerPos.current.z = Math.max(-FIELD_L / 2 + 1.5, Math.min(FIELD_L / 2 - 1.5, playerPos.current.z + playerVel.current.z * dt));
+    playerPos.current.x = Math.max(-HALF + 1.6, Math.min(HALF - 1.6, playerPos.current.x + playerVel.current.x * dt));
+    playerPos.current.z = Math.max(-HALF + 1.6, Math.min(HALF - 1.6, playerPos.current.z + playerVel.current.z * dt));
     playerPos.current.y = getHillHeight(playerPos.current.x, playerPos.current.z);
 
     speedRef.current = Math.hypot(playerVel.current.x, playerVel.current.z);
@@ -212,106 +249,139 @@ export function BattleBearFlagScene() {
       playerGroup.current.rotation.y = playerYaw.current;
     }
 
-    if (captureCooldown.current > 0) captureCooldown.current -= dt;
-    if (distFromCenter < 3.9 && captureCooldown.current <= 0) {
-      captureCooldown.current = 3.0;
-      const pts = carryingRivalFlag ? 2 : 1;
-      scoreBbf(0, pts);
-      if (carryingRivalFlag) setCarryingRivalFlag(false);
-      audioEngine.playNote(pts === 2 ? 'C6' : 'A5', '8n');
-      addSplatter(playerPos.current.x, playerPos.current.z, pts === 2 ? '#facc15' : '#38bdf8', pts === 2 ? 3.2 : 2.4);
-      setToast(
-        pts === 2
-          ? 'FLAG RETURNED to Union Zone Gazebo! +2 BONUS Team Blue!'
-          : useWheelchair
-          ? 'Union Zone Held (Wheelchair Pivot Defense!) +1 Team Blue!'
-          : 'Union Zone Captured! +1 Team Blue!'
-      );
+    // Union Zone Gazebo: Flag Union (+250 pts each to allied teams, highest overall score wins!)
+    if (unionCooldown.current > 0) unionCooldown.current -= dt;
+    if (distFromCenter < 4.2 && unionCooldown.current <= 0 && !bbfAllianceUnion) {
+      unionCooldown.current = 4.0;
+      if (bbfPlayerRole === 'flag') {
+        scoreBbf(0, 250);
+        scoreBbf(1, 250);
+        setBbfAllianceUnion('The Paw');
+        const scores = useGameStore.getState().bbfScore;
+        let winner: BbfTeamId = 0;
+        let best = scores[0];
+        ([1, 2, 3] as BbfTeamId[]).forEach((tid) => {
+          if (scores[tid] > best) {
+            best = scores[tid];
+            winner = tid;
+          }
+        });
+        setBbfWinner(winner);
+        audioEngine.playNote('C6', '4n');
+        addSplatter(0, 0, '#facc15', 5.0);
+        setToast(
+          scores[0] === scores[1]
+            ? 'THE PAW UNITED FLAGS! +250 each — TIED! 49-yd Flag Bear Dash decides!'
+            : `THE PAW UNITED FLAGS! +250 each — ${BBF_TEAMS[winner].name} leads & wins!`
+        );
+      } else {
+        scoreBbf(0, 5);
+        audioEngine.playNote('A5', '8n');
+        addSplatter(playerPos.current.x, playerPos.current.z, '#38bdf8', 2.4);
+        setToast('Union Zone control! Bring Team A & B Flag Bears here for +250 each!');
+      }
     }
 
-    if (snatchCd.current > 0) snatchCd.current -= dt;
+    // Animate all 4 teams & resolve official elemental belt pulls / resets
+    if (tagCooldown.current > 0) tagCooldown.current -= dt;
     squadBears.forEach((sb, idx) => {
       const ref = botRefs.current[idx];
       if (!ref) return;
-      const bx = Math.max(-FIELD_W / 2 + 2, Math.min(FIELD_W / 2 - 2, sb.baseX + Math.cos(t * 0.52 + sb.phase) * sb.ampX));
-      const bz = Math.max(-FIELD_L / 2 + 2, Math.min(FIELD_L / 2 - 2, sb.baseZ + Math.sin(t * 0.62 + sb.phase) * sb.ampZ));
+      const bx = Math.max(-HALF + 2, Math.min(HALF - 2, sb.homeX + Math.cos(t * 0.48 + sb.phase) * sb.radius));
+      const bz = Math.max(-HALF + 2, Math.min(HALF - 2, sb.homeZ + Math.sin(t * 0.56 + sb.phase) * sb.radius));
       const by = getHillHeight(bx, bz);
       ref.position.set(bx, by, bz);
-      ref.rotation.y = Math.atan2(-Math.sin(t * 0.52 + sb.phase), Math.cos(t * 0.62 + sb.phase));
-      if (
-        sb.team === 'red' &&
-        !carryingRivalFlag &&
-        snatchCd.current <= 0 &&
-        Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz) < 2.6
-      ) {
-        snatchCd.current = 2.0;
-        setCarryingRivalFlag(true);
-        incrementFlagsSnatched();
-        audioEngine.playBounce();
-        addSplatter(bx, bz, '#f43f5e', 2.2);
-        setToast('FLAG SNATCHED! Race up to the Union Zone Gazebo for +2!');
+      ref.rotation.y = Math.atan2(-Math.sin(t * 0.48 + sb.phase), Math.cos(t * 0.56 + sb.phase));
+
+      // Elemental Reset / Sacrifice interaction with opposing teams (C & D)
+      if (sb.teamId >= 2 && tagCooldown.current <= 0) {
+        const d = Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz);
+        if (d < 2.7) {
+          if (canReset(bbfPlayerRole, sb.role)) {
+            tagCooldown.current = 1.6;
+            const pts = sb.role === 'flora' ? 2 : 5;
+            scoreBbf(0, pts);
+            audioEngine.playBounce();
+            addSplatter(bx, bz, BBF_ROLE_BELT_COLORS[sb.role], 2.2);
+            setToast(
+              sb.role === 'flora'
+                ? 'Flora Sacrifice! "Root, root, root!" Team A +2 pts!'
+                : `BELT PULL RESET! ${bbfPlayerRole.toUpperCase()} reset ${BBF_TEAMS[sb.teamId].name} ${sb.role.toUpperCase()}! +5 pts`
+            );
+          } else if (canReset(sb.role, bbfPlayerRole)) {
+            tagCooldown.current = 2.0;
+            scoreBbf(sb.teamId, 5);
+            audioEngine.playNote('C3', '8n');
+            addSplatter(playerPos.current.x, playerPos.current.z, '#ef4444', 2.4);
+            // Reset player back to Team A Genesis Zone corner
+            playerPos.current.set(-16.5, getHillHeight(-16.5, 11.5), 11.5);
+            if (bbfPlayerRole === 'flag' && sb.role === 'fire') {
+              burnTimer.current = 4.0; // shortened arcade representation of 90s Burn Penalty
+              setToast('BURNED by Fire Bear! Team A reset to Genesis Zone! (Official: 90s Burn)');
+            } else {
+              setToast(`Reset by ${BBF_TEAMS[sb.teamId].name} ${sb.role.toUpperCase()}! +5 to them — back to Genesis Zone!`);
+            }
+          }
+        }
       }
     });
 
-    const targetCam = new THREE.Vector3(playerPos.current.x * 0.25, 11.5, 22.5);
+    const targetCam = new THREE.Vector3(playerPos.current.x * 0.25, 18.5, 31.0);
     camera.position.lerp(targetCam, 0.08);
-    camera.lookAt(playerPos.current.x * 0.15, 2.1, -1.5);
+    camera.lookAt(playerPos.current.x * 0.14, 1.5, -1.0);
   });
 
   const gazeboY = getHillHeight(0, 0);
   const floodlights: Array<[number, number]> = [
-    [-23, -14],
-    [23, -14],
-    [-23, 14],
-    [23, 14],
+    [-HALF - 2, -HALF - 2],
+    [HALF + 2, -HALF - 2],
+    [-HALF - 2, HALF + 2],
+    [HALF + 2, HALF + 2],
   ];
 
   return (
     <group>
       {/* Theme-Reactive Sky Dome & Horizon Mountains */}
       <SkyDome topColor={themeColors.top} midColor={themeColors.mid} horizonColor={themeColors.horizon} />
-      <fog attach="fog" args={[themeColors.fog, 44, 118]} />
-      <Stars radius={95} depth={30} count={900} factor={3.2} saturation={0.4} fade speed={0.5} />
-      <MountainRing radius={74} count={22} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={16} maxH={32} />
+      <fog attach="fog" args={[themeColors.fog, 58, 138]} />
+      <Stars radius={105} depth={30} count={900} factor={3.2} saturation={0.4} fade speed={0.5} />
+      <MountainRing radius={86} count={24} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={16} maxH={32} />
 
-      {/* Studio/Sunset Reflections so Gold, Silver & Wheelchairs gleam */}
       <Environment resolution={128} frames={1}>
         <Lightformer intensity={2.2} color="#fde68a" position={[15, 12, -20]} scale={[25, 10, 1]} />
         <Lightformer intensity={1.4} color="#7dd3fc" position={[-15, 16, 10]} scale={[25, 10, 1]} />
         <Lightformer intensity={1.1} color="#fb923c" position={[0, 5, -35]} scale={[40, 8, 1]} />
       </Environment>
 
-      {/* Rich Three-Point Lighting */}
       <hemisphereLight args={['#a5b4fc', '#14532d', 0.85]} />
       <directionalLight
-        position={[18, 26, 20]}
+        position={[18, 28, 20]}
         intensity={1.9}
         color="#ffedd5"
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-28}
-        shadow-camera-right={28}
-        shadow-camera-top={22}
-        shadow-camera-bottom={-22}
+        shadow-camera-left={-30}
+        shadow-camera-right={30}
+        shadow-camera-top={30}
+        shadow-camera-bottom={-30}
       />
       <directionalLight position={[-18, 10, -24]} intensity={0.95} color="#38bdf8" />
-      <pointLight position={[0, 5.2, 0]} intensity={3.2} distance={22} color="#fde68a" />
+      <pointLight position={[0, 5.2, 0]} intensity={3.2} distance={24} color="#fde68a" />
 
-      {/* Golden Floating Motes */}
-      <Sparkles count={85} scale={[48, 12, 32]} position={[0, 6, 0]} size={3.2} speed={0.35} color="#fde68a" opacity={0.65} />
+      <Sparkles count={90} scale={[48, 12, 48]} position={[0, 6, 0]} size={3.2} speed={0.35} color="#fde68a" opacity={0.62} />
 
       {/* Surrounding Outer Park Ground Apron */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.35, 0]} receiveShadow>
-        <circleGeometry args={[92, 48]} />
+        <circleGeometry args={[102, 48]} />
         <meshStandardMaterial color={themeColors.park} roughness={0.95} />
       </mesh>
 
-      {/* Stadium Perimeter Retaining Apron (Concrete/Timber Track) */}
-      <RoundedBox args={[FIELD_W + 6, 0.7, FIELD_L + 6]} radius={0.3} position={[0, -0.34, 0]} receiveShadow>
+      {/* Stadium Perimeter Retaining Apron */}
+      <RoundedBox args={[FIELD_SIZE + 6, 0.7, FIELD_SIZE + 6]} radius={0.3} position={[0, -0.34, 0]} receiveShadow>
         <meshStandardMaterial color="#334155" roughness={0.85} />
       </RoundedBox>
 
-      {/* Fixed Regulation Field with Subtle Gradual Hill */}
+      {/* Fixed 4-Corner Puzzle Tundra Field with Subtle Gradual Hill */}
       <mesh geometry={fieldGeo} receiveShadow>
         <meshStandardMaterial
           map={fieldSet.map}
@@ -323,55 +393,64 @@ export function BattleBearFlagScene() {
         />
       </mesh>
 
-      {/* Low Stadium Sideline Boards & Team Colors */}
-      <mesh position={[0, 0.35, -FIELD_L / 2 - 0.5]} castShadow receiveShadow>
-        <boxGeometry args={[FIELD_W + 1.4, 0.85, 0.45]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.65} />
-      </mesh>
-      <mesh position={[-FIELD_W / 2 - 0.5, 0.35, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.45, 0.85, FIELD_L + 1.4]} />
-        <meshStandardMaterial color="#0284c7" roughness={0.45} emissive="#0369a1" emissiveIntensity={0.25} />
-      </mesh>
-      <mesh position={[FIELD_W / 2 + 0.5, 0.35, 0]} castShadow receiveShadow>
-        <boxGeometry args={[0.45, 0.85, FIELD_L + 1.4]} />
-        <meshStandardMaterial color="#e11d48" roughness={0.45} emissive="#be123c" emissiveIntensity={0.25} />
+      {/* 4 Corner Genesis Zones (A+B = The Paw, C+D = The Claw) */}
+      {BBF_TEAMS.map((team) => {
+        const y = getHillHeight(team.cornerX, team.cornerZ);
+        return (
+          <group key={team.letter} position={[team.cornerX, y + 0.08, team.cornerZ]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[4.4, 24]} />
+              <meshBasicMaterial color={team.color} transparent opacity={0.28} depthWrite={false} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[4.0, 4.5, 24]} />
+              <meshBasicMaterial color={team.color} transparent opacity={0.9} side={THREE.DoubleSide} />
+            </mesh>
+            {/* Corner Flag Banner Pole */}
+            <mesh position={[Math.sign(team.cornerX) * 2.8, 2.4, Math.sign(team.cornerZ) * 2.8]}>
+              <cylinderGeometry args={[0.1, 0.12, 4.8, 8]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.3} />
+            </mesh>
+            <mesh position={[Math.sign(team.cornerX) * 2.1, 4.3, Math.sign(team.cornerZ) * 2.8]}>
+              <boxGeometry args={[1.6, 0.9, 0.08]} />
+              <meshStandardMaterial color={team.color} emissive={team.color} emissiveIntensity={0.4} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Center Dividing Line between Alliances: The Paw (West) vs The Claw (East) */}
+      <mesh position={[0, getHillHeight(0, 0) * 0.35 + 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.25, FIELD_SIZE - 1]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.42} />
       </mesh>
 
-      {/* Spectator Bleacher Terraces (Back & Sides) */}
-      <group position={[0, 0, -FIELD_L / 2 - 3.6]}>
-        {[0, 1, 2].map((tier) => (
-          <RoundedBox
-            key={tier}
-            args={[FIELD_W + 2, 0.8, 1.5]}
-            radius={0.1}
-            position={[0, 0.5 + tier * 0.95, -tier * 1.45]}
-            castShadow
-            receiveShadow
-          >
-            <meshStandardMaterial color={tier % 2 === 0 ? '#475569' : '#334155'} roughness={0.78} />
-          </RoundedBox>
-        ))}
-        {/* Pennant banner rail */}
-        {Array.from({ length: 11 }).map((_, i) => (
-          <mesh key={i} position={[-20 + i * 4, 3.6, -4.1]}>
-            <coneGeometry args={[0.38, 0.85, 3]} />
-            <meshStandardMaterial
-              color={i % 3 === 0 ? '#38bdf8' : i % 3 === 1 ? '#facc15' : '#fb7185'}
-              emissive={i % 3 === 0 ? '#0284c7' : i % 3 === 1 ? '#ca8a04' : '#e11d48'}
-              emissiveIntensity={0.25}
-            />
-          </mesh>
-        ))}
-      </group>
+      {/* Low Sideline Perimeter Boards */}
+      <mesh position={[0, 0.35, -HALF - 0.5]} castShadow receiveShadow>
+        <boxGeometry args={[FIELD_SIZE + 1.4, 0.85, 0.45]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.65} />
+      </mesh>
+      <mesh position={[0, 0.35, HALF + 0.5]} castShadow receiveShadow>
+        <boxGeometry args={[FIELD_SIZE + 1.4, 0.85, 0.45]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.65} />
+      </mesh>
+      <mesh position={[-HALF - 0.5, 0.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.45, 0.85, FIELD_SIZE + 1.4]} />
+        <meshStandardMaterial color="#38bdf8" roughness={0.45} emissive="#0284c7" emissiveIntensity={0.22} />
+      </mesh>
+      <mesh position={[HALF + 0.5, 0.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.45, 0.85, FIELD_SIZE + 1.4]} />
+        <meshStandardMaterial color="#f43f5e" roughness={0.45} emissive="#be123c" emissiveIntensity={0.22} />
+      </mesh>
 
       {/* 4 Towering Stadium Floodlight Pylons */}
       {floodlights.map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
-          <mesh position={[0, 7.5, 0]} castShadow>
-            <cylinderGeometry args={[0.22, 0.36, 15, 10]} />
+          <mesh position={[0, 8.2, 0]} castShadow>
+            <cylinderGeometry args={[0.24, 0.38, 16.4, 10]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.82} roughness={0.28} />
           </mesh>
-          <group position={[0, 15.2, 0]} lookAt-ignore rotation={[0, Math.atan2(-lx, -lz), 0]}>
+          <group position={[0, 16.6, 0]} rotation={[0, Math.atan2(-lx, -lz), 0]}>
             <RoundedBox args={[3.4, 1.5, 0.5]} radius={0.1}>
               <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.3} />
             </RoundedBox>
@@ -385,36 +464,28 @@ export function BattleBearFlagScene() {
 
       {/* Reactive Color Splashes */}
       {splatters.map((sp) => (
-        <mesh key={sp.id} position={[sp.x, getHillHeight(sp.x, sp.z) + 0.04, sp.z]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh key={sp.id} position={[sp.x, getHillHeight(sp.x, sp.z) + 0.05, sp.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[sp.radius, 18]} />
           <meshBasicMaterial color={sp.color} transparent opacity={0.34} depthWrite={false} />
         </mesh>
       ))}
 
-      {/* Ornate Union Zone Gazebo crowning the top of the hill */}
+      {/* Ornate Union Zone Gazebo crowning the center of the hill */}
       <group position={[0, gazeboY, 0]}>
-        {/* Lower stone plinth */}
         <mesh position={[0, 0.08, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[4.6, 4.9, 0.28, 8]} />
           <meshStandardMaterial color="#cbd5e1" roughness={0.78} />
         </mesh>
-        {/* Upper marble deck */}
         <mesh position={[0, 0.32, 0]} receiveShadow castShadow>
           <cylinderGeometry args={[3.95, 4.15, 0.28, 8]} />
           <meshStandardMaterial color="#f8fafc" roughness={0.55} />
         </mesh>
-        {/* Glowing Union Zone Gold Ring */}
         <mesh position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[3.38, 3.86, 32]} />
           <meshBasicMaterial color="#fde047" transparent opacity={0.92} side={THREE.DoubleSide} />
         </mesh>
-        {/* 8 Fluted Columns + Base Pedestals + Decorative Railings */}
         {Array.from({ length: 8 }).map((_, i) => {
           const ang = (i / 8) * Math.PI * 2;
-          const nextAng = ((i + 1) / 8) * Math.PI * 2;
-          const mx = ((Math.cos(ang) + Math.cos(nextAng)) / 2) * 3.32;
-          const mz = ((Math.sin(ang) + Math.sin(nextAng)) / 2) * 3.32;
-          const railRot = -Math.atan2(Math.sin(nextAng) - Math.sin(ang), Math.cos(nextAng) - Math.cos(ang));
           return (
             <group key={i}>
               <mesh position={[Math.cos(ang) * 3.35, 0.65, Math.sin(ang) * 3.35]} castShadow>
@@ -425,37 +496,25 @@ export function BattleBearFlagScene() {
                 <cylinderGeometry args={[0.14, 0.17, 3.1, 10]} />
                 <meshStandardMaterial color="#f8fafc" roughness={0.42} />
               </mesh>
-              {/* Leave front & back entry arches open, railings on sides */}
-              {i !== 1 && i !== 2 && i !== 5 && i !== 6 && (
-                <mesh position={[mx, 1.15, mz]} rotation={[0, railRot, 0]} castShadow>
-                  <boxGeometry args={[2.35, 0.12, 0.12]} />
-                  <meshStandardMaterial color="#f59e0b" metalness={0.65} roughness={0.3} />
-                </mesh>
-              )}
             </group>
           );
         })}
-        {/* Brass Cornice Ring */}
         <mesh position={[0, 3.92, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
           <torusGeometry args={[3.65, 0.14, 10, 8]} />
           <meshStandardMaterial color="#f59e0b" metalness={0.85} roughness={0.22} />
         </mesh>
-        {/* Layered Scalloped Shingle Cupola Roof */}
         <mesh position={[0, 4.95, 0]} castShadow>
           <coneGeometry args={[4.75, 2.1, 8]} />
           <meshStandardMaterial map={roofTex} roughness={0.48} metalness={0.18} />
         </mesh>
-        {/* Upper Cupola Tier */}
         <mesh position={[0, 6.2, 0]} castShadow>
           <coneGeometry args={[1.65, 1.1, 8]} />
           <meshStandardMaterial color="#facc15" metalness={0.88} roughness={0.2} />
         </mesh>
-        {/* Warm Interior Hanging Lantern */}
         <mesh position={[0, 3.25, 0]}>
           <octahedronGeometry args={[0.42, 0]} />
           <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.6} />
         </mesh>
-        {/* Finial Pole & Banner Flag */}
         <mesh position={[0, 7.15, 0]}>
           <cylinderGeometry args={[0.06, 0.08, 1.8, 8]} />
           <meshStandardMaterial color="#fbbf24" metalness={0.92} roughness={0.18} />
@@ -493,34 +552,38 @@ export function BattleBearFlagScene() {
           );
         })}
 
-      {/* Full Multi-Squad Blue & Red Flag Bear Teams */}
-      {squadBears.map((sb, i) => (
-        <group
-          key={sb.key}
-          position={[sb.baseX, getHillHeight(sb.baseX, sb.baseZ), sb.baseZ]}
-          ref={(el) => {
-            botRefs.current[i] = el;
-          }}
-        >
-          <BearCharacter
-            imageUrl={sb.bear.imageUrl}
-            palette={
-              sb.team === 'blue'
-                ? { primary: '#0284c7', secondary: '#bae6fd', accent: '#38bdf8', glow: '#7dd3fc' }
-                : { primary: '#dc2626', secondary: '#fecaca', accent: '#f43f5e', glow: '#fb7185' }
-            }
-            archetype={sb.koala ? 'koala' : 'normal'}
-            materialMode={sb.bear.isLegacy ? 'silver' : 'fur'}
-            showFlagBelt
-            flagColor={sb.team === 'blue' ? '#38bdf8' : '#f43f5e'}
-            useWheelchair={sb.wheelchair}
-            speedRef={botSpeedRefs.current[i % botSpeedRefs.current.length]}
-          />
-        </group>
-      ))}
+      {/* 4 Official Teams (Team A+B = The Paw, Team C+D = The Claw) */}
+      {squadBears.map((sb, i) => {
+        const team = BBF_TEAMS[sb.teamId];
+        return (
+          <group
+            key={sb.key}
+            position={[sb.homeX, getHillHeight(sb.homeX, sb.homeZ), sb.homeZ]}
+            ref={(el) => {
+              botRefs.current[i] = el;
+            }}
+          >
+            <BearCharacter
+              imageUrl={sb.bear.imageUrl}
+              palette={{
+                primary: team.primary,
+                secondary: team.secondary,
+                accent: team.color,
+                glow: BBF_ROLE_BELT_COLORS[sb.role],
+              }}
+              archetype={sb.koala ? 'koala' : 'normal'}
+              materialMode={sb.bear.isLegacy ? 'silver' : 'fur'}
+              showFlagBelt
+              flagColor={BBF_ROLE_BELT_COLORS[sb.role]}
+              useWheelchair={sb.wheelchair}
+              speedRef={botSpeedRefs.current[i % botSpeedRefs.current.length]}
+            />
+          </group>
+        );
+      })}
 
-      {/* Player Flag Bear */}
-      <group ref={playerGroup} position={[-12, getHillHeight(-12, 2), 2]}>
+      {/* Player Bear (Team A — The Paw) */}
+      <group ref={playerGroup} position={[-15, getHillHeight(-15, 10), 10]}>
         <BearCharacter
           imageUrl={selectedBear.imageUrl}
           palette={palette}
@@ -534,7 +597,7 @@ export function BattleBearFlagScene() {
           hasGlasses={selectedBear.hasGlasses}
           hasGoatee={selectedBear.hasGoatee}
           showFlagBelt
-          flagColor="#38bdf8"
+          flagColor={BBF_ROLE_BELT_COLORS[bbfPlayerRole]}
           useWheelchair={useWheelchair}
           speedRef={speedRef}
         />
