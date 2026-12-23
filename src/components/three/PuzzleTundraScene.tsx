@@ -169,6 +169,29 @@ export function PuzzleTundraScene() {
   const gateUnlocked = useGameStore((s) => s.gateUnlocked);
   const echoProgress = useGameStore((s) => s.echoProgress);
   const pressEchoPillar = useGameStore((s) => s.pressEchoPillar);
+  const tundraBiome = useGameStore((s) => s.tundraBiome);
+  const bossHp = useGameStore((s) => s.bossHp);
+  const bossDefeated = useGameStore((s) => s.bossDefeated);
+  const hitBoss = useGameStore((s) => s.hitBoss);
+  const customProps = useGameStore((s) => s.customProps);
+
+  const biomeColors = useMemo(() => {
+    switch (tundraBiome) {
+      case 'sepia':
+        return { top: '#271e16', mid: '#6b4c35', horizon: '#f6d39c', fog: '#523b2a', mBase: '#453224', mSnow: '#fef3c7' };
+      case 'swamp':
+        return { top: '#052e16', mid: '#0f766e', horizon: '#6ee7b7', fog: '#0d4f43', mBase: '#134e4a', mSnow: '#d1fae5' };
+      case 'afterparty':
+        return { top: '#1e1033', mid: '#6d28d9', horizon: '#f472b6', fog: '#3b1c63', mBase: '#2e1065', mSnow: '#f5d0fe' };
+      default:
+        return { top: '#080d22', mid: '#1e3a8a', horizon: '#67e8f9', fog: '#1a2e5c', mBase: '#1e293b', mSnow: '#e0f2fe' };
+    }
+  }, [tundraBiome]);
+
+  const bossBear = useMemo(() => CATALOG.bears.find((b) => b.num === 18) || CATALOG.bears[0], []);
+  const bossCd = useRef(0);
+  const bossGroupRef = useRef<THREE.Group>(null);
+  const bossSpeedRef = useRef(0.5);
 
   const snowSet = useMemo(() => createPaintedSnowSet(), []);
 
@@ -415,6 +438,23 @@ export function PuzzleTundraScene() {
         }
       }
     }
+
+    // Judge Phillip Stenogra-Mech Boss encounter atop the north ridge
+    if (bossCd.current > 0) bossCd.current -= dt;
+    if (bossGroupRef.current && !bossDefeated) {
+      const bx = Math.sin(t * 0.7) * 5.2;
+      const bz = -23.5 + Math.cos(t * 0.5) * 1.4;
+      const by = getTundraHeight(bx, bz) + Math.abs(Math.sin(t * 2.2)) * 0.35;
+      bossGroupRef.current.position.set(bx, by, bz);
+      bossGroupRef.current.rotation.y = Math.sin(t * 0.7) * 0.45;
+      const d = Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz);
+      if (d < 3.0 && bossCd.current <= 0) {
+        bossCd.current = 1.6;
+        hitBoss();
+        audioEngine.playGateOpen();
+        addSplatter(bx, bz, '#f59e0b', 3.4);
+      }
+    }
   });
 
   const cavernY = getTundraHeight(0, 24);
@@ -422,12 +462,12 @@ export function PuzzleTundraScene() {
 
   return (
     <group>
-      {/* Arctic Twilight Sky Dome, Flowing Aurora Curtains & Mountains */}
-      <SkyDome topColor="#080d22" midColor="#1e3a8a" horizonColor="#67e8f9" />
-      <fog attach="fog" args={['#1a2e5c', 36, 98]} />
+      {/* Biome-Reactive Sky Dome, Flowing Aurora Curtains & Mountains */}
+      <SkyDome topColor={biomeColors.top} midColor={biomeColors.mid} horizonColor={biomeColors.horizon} />
+      <fog attach="fog" args={[biomeColors.fog, 36, 98]} />
       <Stars radius={95} depth={32} count={1100} factor={3.4} saturation={0.3} fade speed={0.4} />
       <AuroraCurtains />
-      <MountainRing radius={70} count={24} baseColor="#1e293b" snowColor="#e0f2fe" minH={16} maxH={34} />
+      <MountainRing radius={70} count={24} baseColor={biomeColors.mBase} snowColor={biomeColors.mSnow} minH={16} maxH={34} />
 
       <Environment resolution={128} frames={1}>
         <Lightformer intensity={2.0} color="#67e8f9" position={[0, 18, -28]} scale={[40, 10, 1]} />
@@ -672,6 +712,58 @@ export function PuzzleTundraScene() {
           </mesh>
         </group>
       ))}
+
+      {/* Judge Phillip Stenogra-Mech Boss (North Ridge Showdown) */}
+      {!bossDefeated && (
+        <group ref={bossGroupRef} position={[0, getTundraHeight(0, -23.5), -23.5]} scale={[1.28, 1.28, 1.28]}>
+          <BearCharacter
+            imageUrl={bossBear.imageUrl}
+            palette={{ primary: '#64748b', secondary: '#e2e8f0', accent: '#f59e0b', glow: '#fbbf24' }}
+            archetype="villain"
+            materialMode="gold"
+            isLegacy
+            speedRef={bossSpeedRef}
+          />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.14, 0]}>
+            <ringGeometry args={[2.1, 2.65, 32]} />
+            <meshBasicMaterial color="#fbbf24" transparent opacity={0.78} side={THREE.DoubleSide} />
+          </mesh>
+          {Array.from({ length: bossHp }).map((_, i) => {
+            const ang = (i / Math.max(1, bossHp)) * Math.PI * 2;
+            return (
+              <mesh key={i} position={[Math.cos(ang) * 2.2, 4.2, Math.sin(ang) * 2.2]}>
+                <octahedronGeometry args={[0.42, 0]} />
+                <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.2} />
+              </mesh>
+            );
+          })}
+        </group>
+      )}
+
+      {/* User-Generated Level Builder Props */}
+      {customProps.map((cp) => {
+        const y = getTundraHeight(cp.x, cp.z);
+        if (cp.kind === 'crystal') {
+          return (
+            <mesh key={cp.id} position={[cp.x, y + 1.15, cp.z]} castShadow>
+              <coneGeometry args={[0.72, 2.4, 6]} />
+              <meshStandardMaterial color={cp.color} emissive={cp.color} emissiveIntensity={0.65} roughness={0.16} />
+            </mesh>
+          );
+        }
+        return (
+          <group key={cp.id} position={[cp.x, y - 0.15, cp.z]}>
+            <mesh position={[0, 1.1, 0]} castShadow>
+              <cylinderGeometry args={[0.25, 0.36, 2.2, 8]} />
+              <meshStandardMaterial color="#78350f" roughness={0.9} />
+            </mesh>
+            <mesh position={[0, 3.0, 0]} castShadow>
+              <coneGeometry args={[1.9, 3.0, 8]} />
+              <meshStandardMaterial color={cp.color} roughness={0.8} flatShading />
+            </mesh>
+          </group>
+        );
+      })}
 
       {/* Playable Bear */}
       <group ref={playerGroup} position={[0, startY, 6]}>

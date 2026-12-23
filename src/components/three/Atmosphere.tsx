@@ -107,12 +107,12 @@ export function AuroraCurtains() {
 
   return (
     <group>
-      <mesh position={[0, 26, -54]} rotation={[0.14, 0, 0.05]}>
-        <planeGeometry args={[125, 22, 64, 4]} />
+      <mesh position={[0, 17, -54]} rotation={[0.12, 0, 0.04]}>
+        <planeGeometry args={[128, 24, 64, 4]} />
         <primitive object={mat} ref={matRef} attach="material" />
       </mesh>
-      <mesh position={[-12, 31, -60]} rotation={[0.16, 0.12, -0.05]}>
-        <planeGeometry args={[105, 16, 48, 4]} />
+      <mesh position={[-10, 22, -60]} rotation={[0.14, 0.1, -0.05]}>
+        <planeGeometry args={[110, 18, 48, 4]} />
         <primitive object={mat} attach="material" />
       </mesh>
     </group>

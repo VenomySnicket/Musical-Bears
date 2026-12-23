@@ -61,12 +61,32 @@ export function BattleBearFlagScene() {
   const bbfRanked = useGameStore((s) => s.bbfRanked);
   const bbfObstacles = useGameStore((s) => s.bbfObstacles);
   const scoreBbf = useGameStore((s) => s.scoreBbf);
+  const carryingRivalFlag = useGameStore((s) => s.carryingRivalFlag);
+  const setCarryingRivalFlag = useGameStore((s) => s.setCarryingRivalFlag);
+  const incrementFlagsSnatched = useGameStore((s) => s.incrementFlagsSnatched);
+  const setWheelchairSurging = useGameStore((s) => s.setWheelchairSurging);
+  const bbfTheme = useGameStore((s) => s.bbfTheme);
   const setToast = useGameStore((s) => s.setToast);
   const addSplatter = useGameStore((s) => s.addSplatter);
   const splatters = useGameStore((s) => s.splatters);
 
+  const themeColors = useMemo(() => {
+    switch (bbfTheme) {
+      case 'ice':
+        return { top: '#081229', mid: '#1d4ed8', horizon: '#67e8f9', fog: '#172554', fieldTint: '#bae6fd', mBase: '#1e293b', mSnow: '#e0f2fe', park: '#0f172a' };
+      case 'clay':
+        return { top: '#2b130f', mid: '#7c2d12', horizon: '#fdba74', fog: '#431407', fieldTint: '#fdba74', mBase: '#451a03', mSnow: '#fed7aa', park: '#451a03' };
+      case 'neon':
+        return { top: '#13072e', mid: '#5b21b6', horizon: '#f472b6', fog: '#2e1065', fieldTint: '#c4b5fd', mBase: '#1e1b4b', mSnow: '#f0abfc', park: '#171133' };
+      default:
+        return { top: '#171e46', mid: '#4c3d8a', horizon: '#fb923c', fog: '#3b2f66', fieldTint: '#ffffff', mBase: '#2e2a55', mSnow: '#fed7aa', park: '#1e3a2f' };
+    }
+  }, [bbfTheme]);
+
   const fieldSet = useMemo(() => createChampionshipFieldSet(), []);
   const roofTex = useMemo(() => createShingleRoofTexture('#0284c7', '#7dd3fc'), []);
+  const surgeRef = useRef(false);
+  const snatchCd = useRef(0);
 
   // Build gradual-hill regulation field geometry
   const fieldGeo = useMemo(() => {
@@ -101,6 +121,11 @@ export function BattleBearFlagScene() {
     const distFromCenter = Math.hypot(playerPos.current.x, playerPos.current.z);
     const movingOutward = playerPos.current.x * playerVel.current.x + playerPos.current.z * playerVel.current.z > 0;
     const downhillBonus = useWheelchair && movingOutward && distFromCenter < 11 ? 3.2 : 0;
+    const surgingNow = downhillBonus > 0 && Math.hypot(playerVel.current.x, playerVel.current.z) > 5.0;
+    if (surgingNow !== surgeRef.current) {
+      surgeRef.current = surgingNow;
+      setWheelchairSurging(surgingNow);
+    }
     const baseSpeed = (useWheelchair ? 6.4 : 9.4) + downhillBonus;
     const turnLerp = useWheelchair ? 0.36 : 0.2;
 
@@ -142,17 +167,22 @@ export function BattleBearFlagScene() {
 
     if (captureCooldown.current > 0) captureCooldown.current -= dt;
     if (distFromCenter < 3.9 && captureCooldown.current <= 0) {
-      captureCooldown.current = 3.2;
-      scoreBbf(0);
-      audioEngine.playNote('A5', '8n');
-      addSplatter(playerPos.current.x, playerPos.current.z, '#38bdf8', 2.4);
+      captureCooldown.current = 3.0;
+      const pts = carryingRivalFlag ? 2 : 1;
+      scoreBbf(0, pts);
+      if (carryingRivalFlag) setCarryingRivalFlag(false);
+      audioEngine.playNote(pts === 2 ? 'C6' : 'A5', '8n');
+      addSplatter(playerPos.current.x, playerPos.current.z, pts === 2 ? '#facc15' : '#38bdf8', pts === 2 ? 3.2 : 2.4);
       setToast(
-        useWheelchair
+        pts === 2
+          ? 'FLAG RETURNED to Union Zone Gazebo! +2 BONUS Team Blue!'
+          : useWheelchair
           ? 'Union Zone Held (Wheelchair Pivot Defense!) +1 Team Blue!'
           : 'Union Zone Captured! +1 Team Blue!'
       );
     }
 
+    if (snatchCd.current > 0) snatchCd.current -= dt;
     rivalBears.forEach((_b, idx) => {
       const ref = botRefs.current[idx];
       if (!ref) return;
@@ -161,6 +191,14 @@ export function BattleBearFlagScene() {
       const by = getHillHeight(bx, bz);
       ref.position.set(bx, by, bz);
       ref.rotation.y = Math.atan2(-Math.sin(t * 0.45), Math.cos(t * 0.55));
+      if (!carryingRivalFlag && snatchCd.current <= 0 && Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz) < 2.6) {
+        snatchCd.current = 2.0;
+        setCarryingRivalFlag(true);
+        incrementFlagsSnatched();
+        audioEngine.playBounce();
+        addSplatter(bx, bz, '#f43f5e', 2.2);
+        setToast('FLAG SNATCHED! Race up to the Union Zone Gazebo for +2!');
+      }
     });
 
     const targetCam = new THREE.Vector3(playerPos.current.x * 0.25, 11.5, 22.5);
@@ -178,11 +216,11 @@ export function BattleBearFlagScene() {
 
   return (
     <group>
-      {/* Dramatic Golden-Hour Sunset Dome & Horizon Mountains */}
-      <SkyDome topColor="#171e46" midColor="#4c3d8a" horizonColor="#fb923c" />
-      <fog attach="fog" args={['#3b2f66', 44, 118]} />
+      {/* Theme-Reactive Sky Dome & Horizon Mountains */}
+      <SkyDome topColor={themeColors.top} midColor={themeColors.mid} horizonColor={themeColors.horizon} />
+      <fog attach="fog" args={[themeColors.fog, 44, 118]} />
       <Stars radius={95} depth={30} count={900} factor={3.2} saturation={0.4} fade speed={0.5} />
-      <MountainRing radius={74} count={22} baseColor="#2e2a55" snowColor="#fed7aa" minH={16} maxH={32} />
+      <MountainRing radius={74} count={22} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={16} maxH={32} />
 
       {/* Studio/Sunset Reflections so Gold, Silver & Wheelchairs gleam */}
       <Environment resolution={128} frames={1}>
@@ -213,7 +251,7 @@ export function BattleBearFlagScene() {
       {/* Surrounding Outer Park Ground Apron */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.35, 0]} receiveShadow>
         <circleGeometry args={[92, 48]} />
-        <meshStandardMaterial color="#1e3a2f" roughness={0.95} />
+        <meshStandardMaterial color={themeColors.park} roughness={0.95} />
       </mesh>
 
       {/* Stadium Perimeter Retaining Apron (Concrete/Timber Track) */}
@@ -227,6 +265,7 @@ export function BattleBearFlagScene() {
           map={fieldSet.map}
           bumpMap={fieldSet.bumpMap}
           bumpScale={0.08}
+          color={themeColors.fieldTint}
           roughness={0.84}
           metalness={0.04}
         />

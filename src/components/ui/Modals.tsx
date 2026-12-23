@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Music, Play, ShieldCheck, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { Hammer, Lock, Music, Play, ShieldCheck, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { CATALOG, useGameStore } from '../../lib/store';
 import { audioEngine } from '../../lib/audio';
 import { LEGACY_ONLY_MATERIALS, MERCH_ITEMS, type BodyArchetype, type BodyMaterial } from '../../types';
@@ -382,6 +382,199 @@ export function MerchModal() {
               </button>
             </div>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BuilderModal() {
+  const show = useGameStore((s) => s.showBuilder);
+  const setShow = useGameStore((s) => s.setShowBuilder);
+  const tundraBiome = useGameStore((s) => s.tundraBiome);
+  const setTundraBiome = useGameStore((s) => s.setTundraBiome);
+  const bbfTheme = useGameStore((s) => s.bbfTheme);
+  const setBbfTheme = useGameStore((s) => s.setBbfTheme);
+  const customProps = useGameStore((s) => s.customProps);
+  const addCustomProp = useGameStore((s) => s.addCustomProp);
+  const clearCustomProps = useGameStore((s) => s.clearCustomProps);
+  const bbfObstacles = useGameStore((s) => s.bbfObstacles);
+  const addBbfObstacle = useGameStore((s) => s.addBbfObstacle);
+  const clearBbfObstacles = useGameStore((s) => s.clearBbfObstacles);
+  const exportLevelCode = useGameStore((s) => s.exportLevelCode);
+  const importLevelCode = useGameStore((s) => s.importLevelCode);
+  const setToast = useGameStore((s) => s.setToast);
+  const resetBoss = useGameStore((s) => s.resetBoss);
+
+  const [codeInput, setCodeInput] = useState('');
+
+  if (!show) return null;
+
+  const biomes = [
+    { id: 'aurora' as const, label: 'Arctic Aurora' },
+    { id: 'sepia' as const, label: 'Sepia Courthouse' },
+    { id: 'swamp' as const, label: 'Swamp Lagoon' },
+    { id: 'afterparty' as const, label: 'Afterparty Neon' },
+  ];
+
+  const themes = [
+    { id: 'turf' as const, label: 'Championship Turf' },
+    { id: 'ice' as const, label: 'Tundra Ice' },
+    { id: 'clay' as const, label: 'Sunset Clay' },
+    { id: 'neon' as const, label: 'Neon Club' },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="hud-glass flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Hammer className="h-5 w-5 text-amber-300" />
+            <div>
+              <h2 className="font-display text-lg font-bold text-white">Cave &amp; Field Builder Studio</h2>
+              <p className="text-[11px] text-slate-300">
+                Design custom Tundra worlds &amp; Battle Bear Flag maps (fixed 44×26 regulation size) and share MB- codes!
+              </p>
+            </div>
+          </div>
+          <button onClick={() => setShow(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="grid gap-4 overflow-y-auto p-5 md:grid-cols-2">
+          {/* Puzzle Tundra Builder */}
+          <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/70 p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-sky-300">Puzzle Tundra Biome</div>
+            <div className="flex flex-wrap gap-1.5">
+              {biomes.map((b) => (
+                <button
+                  key={b.id}
+                  onClick={() => setTundraBiome(b.id)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                    tundraBiome === b.id ? 'bg-sky-500 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  {b.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              <button
+                onClick={() =>
+                  addCustomProp({
+                    kind: 'crystal',
+                    x: Math.round((Math.random() - 0.5) * 34),
+                    z: Math.round((Math.random() - 0.5) * 32 - 4),
+                    color: ['#38bdf8', '#a855f7', '#34d399', '#f59e0b'][Math.floor(Math.random() * 4)],
+                  })
+                }
+                className="rounded-lg bg-sky-500/20 px-2.5 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-500/30"
+              >
+                + Crystal
+              </button>
+              <button
+                onClick={() =>
+                  addCustomProp({
+                    kind: 'tree',
+                    x: Math.round((Math.random() - 0.5) * 38),
+                    z: Math.round((Math.random() - 0.5) * 32 - 4),
+                    color: ['#0d9488', '#15803d', '#0284c7'][Math.floor(Math.random() * 3)],
+                  })
+                }
+                className="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/30"
+              >
+                + Tree
+              </button>
+              <button
+                onClick={clearCustomProps}
+                className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs text-slate-300 hover:bg-white/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Clear ({customProps.length})
+              </button>
+              <button
+                onClick={() => {
+                  resetBoss();
+                  setToast('Judge Phillip Boss respawned on the North Ridge!');
+                }}
+                className="rounded-lg bg-amber-500/20 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-500/30"
+              >
+                Respawn Boss
+              </button>
+            </div>
+          </div>
+
+          {/* Battle Bear Flag Field Studio */}
+          <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/70 p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300">Battle Bear Flag Theme (44×26 Fixed)</div>
+            <div className="flex flex-wrap gap-1.5">
+              {themes.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setBbfTheme(t.id)}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                    bbfTheme === t.id ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {(['pillar', 'bounce', 'wall'] as const).map((k) => (
+                <button
+                  key={k}
+                  onClick={() =>
+                    addBbfObstacle({
+                      kind: k,
+                      x: Math.round((Math.random() - 0.5) * 28),
+                      z: Math.round((Math.random() - 0.5) * 16),
+                      color: ['#38bdf8', '#22c55e', '#f59e0b', '#e879f9'][Math.floor(Math.random() * 4)],
+                    })
+                  }
+                  className="rounded-lg bg-purple-500/20 px-2.5 py-1.5 text-xs font-bold text-purple-200 hover:bg-purple-500/30"
+                >
+                  + {k}
+                </button>
+              ))}
+              <button
+                onClick={clearBbfObstacles}
+                className="flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1.5 text-xs text-slate-300 hover:bg-white/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Clear ({bbfObstacles.length})
+              </button>
+            </div>
+          </div>
+
+          {/* Shareable Level Code */}
+          <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-4 md:col-span-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-300">Shareable Level Code (MB-...)</div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={codeInput}
+                onChange={(e) => setCodeInput(e.target.value)}
+                placeholder="Paste MB-... code to load, or click Generate"
+                className="min-w-[200px] flex-1 rounded-lg bg-slate-950 px-3 py-2 font-mono text-xs text-white outline-none ring-1 ring-white/15 focus:ring-emerald-400"
+              />
+              <button
+                onClick={() => {
+                  const code = exportLevelCode();
+                  setCodeInput(code);
+                  navigator.clipboard?.writeText(code).catch(() => {});
+                  setToast('Level Code generated & copied!');
+                }}
+                className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400"
+              >
+                Generate &amp; Copy
+              </button>
+              <button
+                onClick={() => importLevelCode(codeInput)}
+                className="rounded-lg bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400"
+              >
+                Load Code
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

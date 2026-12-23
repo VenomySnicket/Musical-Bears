@@ -465,15 +465,15 @@ export function BearCharacter({
           {[-1, 1].map((side) => (
             <group
               key={side}
-              position={[side * headSize * 0.36, headSize * (isKoala ? 0.45 : 0.56), 0]}
-              scale={[earScale, earScale, 0.65]}
+              position={[side * headSize * (isKoala ? 0.54 : 0.36), headSize * (isKoala ? 0.38 : 0.56), 0]}
+              scale={[isKoala ? 1.35 : 1, isKoala ? 1.35 : 1, 0.62]}
             >
               <mesh castShadow>
                 <sphereGeometry args={[earRadius, 16, 16]} />
                 <meshStandardMaterial {...bodyMatProps} />
               </mesh>
-              <mesh position={[0, 0, earRadius * 0.58]}>
-                <sphereGeometry args={[earRadius * 0.56, 12, 12]} />
+              <mesh position={[0, 0, earRadius * 0.52]}>
+                <sphereGeometry args={[earRadius * 0.52, 12, 12]} />
                 <meshStandardMaterial color={palette.secondary} roughness={0.85} />
               </mesh>
             </group>

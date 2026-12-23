@@ -141,10 +141,32 @@ interface GameState {
   splatters: ColorSplatter[];
   addSplatter: (x: number, z: number, color: string, radius?: number) => void;
 
-  // BBF Score
+  // BBF Score & Flag-Snatching
   bbfScore: [number, number];
-  scoreBbf: (team: 0 | 1) => void;
+  scoreBbf: (team: 0 | 1, pts?: number) => void;
   resetBbf: () => void;
+  carryingRivalFlag: boolean;
+  setCarryingRivalFlag: (v: boolean) => void;
+  flagsSnatched: number;
+  incrementFlagsSnatched: () => void;
+  wheelchairSurging: boolean;
+  setWheelchairSurging: (v: boolean) => void;
+  bbfTheme: 'turf' | 'ice' | 'clay' | 'neon';
+  setBbfTheme: (t: 'turf' | 'ice' | 'clay' | 'neon') => void;
+
+  // Puzzle Tundra Biome, Boss Battle & Level Builder
+  tundraBiome: 'aurora' | 'sepia' | 'swamp' | 'afterparty';
+  setTundraBiome: (b: 'aurora' | 'sepia' | 'swamp' | 'afterparty') => void;
+  bossHp: number;
+  bossMaxHp: number;
+  bossDefeated: boolean;
+  hitBoss: () => void;
+  resetBoss: () => void;
+  customProps: Array<{ id: string; kind: 'crystal' | 'tree'; x: number; z: number; color: string }>;
+  addCustomProp: (prop: { kind: 'crystal' | 'tree'; x: number; z: number; color: string }) => void;
+  clearCustomProps: () => void;
+  exportLevelCode: () => string;
+  importLevelCode: (code: string) => boolean;
 
   // Modals
   showRoster: boolean;
@@ -153,6 +175,8 @@ interface GameState {
   setShowMerch: (v: boolean) => void;
   showJukebox: boolean;
   setShowJukebox: (v: boolean) => void;
+  showBuilder: boolean;
+  setShowBuilder: (v: boolean) => void;
 }
 
 let splatterSeq = 1;
@@ -296,13 +320,93 @@ export const useGameStore = create<GameState>((set, get) => ({
     }),
 
   bbfScore: [0, 0],
-  scoreBbf: (team) =>
+  scoreBbf: (team, pts = 1) =>
     set((s) => {
       const next: [number, number] = [s.bbfScore[0], s.bbfScore[1]];
-      next[team] += 1;
+      next[team] += pts;
       return { bbfScore: next };
     }),
-  resetBbf: () => set({ bbfScore: [0, 0] }),
+  resetBbf: () => set({ bbfScore: [0, 0], carryingRivalFlag: false }),
+  carryingRivalFlag: false,
+  setCarryingRivalFlag: (carryingRivalFlag) => set({ carryingRivalFlag }),
+  flagsSnatched: 0,
+  incrementFlagsSnatched: () => set((s) => ({ flagsSnatched: s.flagsSnatched + 1 })),
+  wheelchairSurging: false,
+  setWheelchairSurging: (wheelchairSurging) => set({ wheelchairSurging }),
+  bbfTheme: 'turf',
+  setBbfTheme: (bbfTheme) => set({ bbfTheme }),
+
+  tundraBiome: 'aurora',
+  setTundraBiome: (tundraBiome) => set({ tundraBiome }),
+  bossHp: 3,
+  bossMaxHp: 3,
+  bossDefeated: false,
+  hitBoss: () => {
+    const { bossHp, bossDefeated } = get();
+    if (bossDefeated) return;
+    const next = Math.max(0, bossHp - 1);
+    if (next === 0) {
+      set({ bossHp: 0, bossDefeated: true });
+      get().setToast('Judge Phillip Stenogra-Mech defeated! Boss Patch unlocked in Merch!');
+    } else {
+      set({ bossHp: next });
+      get().setToast(`BOSS HIT! ${next} core(s) left!`);
+    }
+  },
+  resetBoss: () => set({ bossHp: 3, bossDefeated: false }),
+
+  customProps: [],
+  addCustomProp: (prop) =>
+    set((s) => ({
+      customProps: [...s.customProps, { ...prop, id: `cp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}` }],
+    })),
+  clearCustomProps: () => set({ customProps: [] }),
+  exportLevelCode: () => {
+    const s = get();
+    const payload = {
+      b: s.tundraBiome,
+      f: s.bbfTheme,
+      p: s.customProps.map((x) => [x.kind === 'crystal' ? 0 : 1, Math.round(x.x), Math.round(x.z), x.color]),
+      o: s.bbfObstacles.map((x) => [x.kind[0], Math.round(x.x), Math.round(x.z), x.color]),
+    };
+    return 'MB-' + btoa(JSON.stringify(payload)).replace(/=+$/, '');
+  },
+  importLevelCode: (code) => {
+    try {
+      const clean = code.trim().replace(/^MB-/, '');
+      const parsed = JSON.parse(atob(clean));
+      const nextProps = Array.isArray(parsed.p)
+        ? parsed.p.map((x: [number, number, number, string], idx: number) => ({
+            id: `imp-${idx}-${Date.now()}`,
+            kind: (x[0] === 0 ? 'crystal' : 'tree') as 'crystal' | 'tree',
+            x: Number(x[1]) || 0,
+            z: Number(x[2]) || 0,
+            color: String(x[3] || '#38bdf8'),
+          }))
+        : [];
+      const kindMap: Record<string, 'pillar' | 'bounce' | 'wall'> = { p: 'pillar', b: 'bounce', w: 'wall' };
+      const nextObs = Array.isArray(parsed.o)
+        ? parsed.o.map((x: [string, number, number, string], idx: number) => ({
+            id: `impo-${idx}-${Date.now()}`,
+            kind: kindMap[x[0]] || 'pillar',
+            x: Number(x[1]) || 0,
+            z: Number(x[2]) || 0,
+            color: String(x[3] || '#38bdf8'),
+          }))
+        : [];
+      set({
+        tundraBiome: (['aurora', 'sepia', 'swamp', 'afterparty'].includes(parsed.b) ? parsed.b : 'aurora'),
+        bbfTheme: (['turf', 'ice', 'clay', 'neon'].includes(parsed.f) ? parsed.f : 'turf'),
+        customProps: nextProps,
+        bbfObstacles: nextObs,
+      });
+      get().setToast(`Loaded Level Code! ${nextProps.length} Tundra props & ${nextObs.length} Field obstacles.`);
+      return true;
+    } catch {
+      get().setToast('Invalid Level Code — check that it starts with MB-.');
+      return false;
+    }
+  },
 
   showRoster: false,
   setShowRoster: (showRoster) => set({ showRoster }),
@@ -310,4 +414,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   setShowMerch: (showMerch) => set({ showMerch }),
   showJukebox: false,
   setShowJukebox: (showJukebox) => set({ showJukebox }),
+  showBuilder: false,
+  setShowBuilder: (showBuilder) => set({ showBuilder }),
 }));

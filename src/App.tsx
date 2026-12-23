@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   Accessibility,
   Flag,
+  Hammer,
   Mountain,
   Music,
   Plus,
@@ -18,7 +19,7 @@ import { sampleBearPalette } from './lib/palette';
 import { audioEngine } from './lib/audio';
 import { PuzzleTundraScene } from './components/three/PuzzleTundraScene';
 import { BattleBearFlagScene } from './components/three/BattleBearFlagScene';
-import { JukeboxModal, MerchModal, RosterModal } from './components/ui/Modals';
+import { BuilderModal, JukeboxModal, MerchModal, RosterModal } from './components/ui/Modals';
 
 export default function App() {
   const mode = useGameStore((s) => s.mode);
@@ -46,6 +47,12 @@ export default function App() {
   const setShowRoster = useGameStore((s) => s.setShowRoster);
   const setShowMerch = useGameStore((s) => s.setShowMerch);
   const setShowJukebox = useGameStore((s) => s.setShowJukebox);
+  const setShowBuilder = useGameStore((s) => s.setShowBuilder);
+  const bossHp = useGameStore((s) => s.bossHp);
+  const bossMaxHp = useGameStore((s) => s.bossMaxHp);
+  const bossDefeated = useGameStore((s) => s.bossDefeated);
+  const carryingRivalFlag = useGameStore((s) => s.carryingRivalFlag);
+  const wheelchairSurging = useGameStore((s) => s.wheelchairSurging);
 
   // Sample exact dominant colors from the active bear's OpenSea portrait!
   useEffect(() => {
@@ -143,6 +150,12 @@ export default function App() {
             <Music className="h-3.5 w-3.5 text-amber-300" /> Jukebox
           </button>
           <button
+            onClick={() => setShowBuilder(true)}
+            className="flex items-center gap-1.5 rounded-lg bg-amber-400/20 px-2.5 py-1.5 text-xs font-bold text-amber-200 hover:bg-amber-400/30"
+          >
+            <Hammer className="h-3.5 w-3.5" /> Builder
+          </button>
+          <button
             onClick={() => setShowMerch(true)}
             className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400"
           >
@@ -178,6 +191,12 @@ export default function App() {
               <span className="text-slate-400">LMO Finds </span>
               <span className="font-mono font-bold text-yellow-300">{lmoPickupsCollected}/3</span>
             </div>
+            <div>
+              <span className="text-slate-400">Boss </span>
+              <span className="font-mono font-bold text-amber-300">
+                {bossDefeated ? 'CLEARED' : `${bossHp}/${bossMaxHp}`}
+              </span>
+            </div>
             {activeZone && (
               <div className="rounded-full bg-white/10 px-2.5 py-0.5 font-semibold text-white">
                 ♪ {activeZone.title} ({activeZone.bpm} BPM)
@@ -191,6 +210,16 @@ export default function App() {
               <span className="mx-1.5 text-slate-500">–</span>
               <span className="text-rose-300">{bbfScore[1]} RED</span>
             </div>
+            {carryingRivalFlag && (
+              <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-black text-white">
+                FLAG CARRIED → GAZEBO (+2)
+              </span>
+            )}
+            {wheelchairSurging && (
+              <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-950">
+                DOWNHILL SURGE!
+              </span>
+            )}
             <div className="h-5 w-px bg-white/15" />
             <button
               onClick={() => setUseWheelchair(!useWheelchair)}
@@ -251,6 +280,7 @@ export default function App() {
       <RosterModal />
       <JukeboxModal />
       <MerchModal />
+      <BuilderModal />
     </div>
   );
 }
