@@ -244,10 +244,12 @@ export function BearCharacter({
   const isKoala = archetype === 'koala';
   const isVillain = archetype === 'villain';
   const earScale = isKoala ? 1.65 : 1;
-  const torsoW = 0.94 * width;
-  const torsoH = 0.96 * height;
-  const torsoD = 0.74 * Math.min(1.32, width);
-  const headSize = 0.96 * ((width * 0.44 + height * 0.56) * 0.94);
+  const torsoW = 0.78 * width;
+  const torsoH = 0.78 * height;
+  const torsoD = 0.62 * Math.min(1.32, width);
+  // Head is ~3x the body so the full 4-sided bear artwork is bold and unmistakable
+  const headSize = 2.34 * ((width * 0.44 + height * 0.56) * 0.96);
+  const earRadius = Math.max(0.24, headSize * 0.16);
   const trimColor = materialMode === 'gold' ? '#fde047' : materialMode === 'silver' ? '#e2e8f0' : palette.accent;
 
   // Skip 3D hat/glasses/goatee pop-outs on Animated bears per spec
@@ -452,10 +454,10 @@ export function BearCharacter({
           </mesh>
 
           {/* Subtle Artistic Corner Frame Trim */}
-          <RoundedBox args={[headSize + 0.05, 0.06, headSize + 0.05]} radius={0.02} position={[0, headSize * 0.5, 0]}>
+          <RoundedBox args={[headSize + 0.08, 0.09, headSize + 0.08]} radius={0.03} position={[0, headSize * 0.5, 0]}>
             <meshStandardMaterial color={trimColor} metalness={0.55} roughness={0.3} />
           </RoundedBox>
-          <RoundedBox args={[headSize + 0.05, 0.055, headSize + 0.05]} radius={0.02} position={[0, -headSize * 0.5, 0]}>
+          <RoundedBox args={[headSize + 0.08, 0.08, headSize + 0.08]} radius={0.03} position={[0, -headSize * 0.5, 0]}>
             <meshStandardMaterial color={trimColor} metalness={0.55} roughness={0.3} />
           </RoundedBox>
 
@@ -463,15 +465,15 @@ export function BearCharacter({
           {[-1, 1].map((side) => (
             <group
               key={side}
-              position={[side * headSize * 0.38, headSize * (isKoala ? 0.44 : 0.57), 0]}
-              scale={[earScale, earScale, 0.72]}
+              position={[side * headSize * 0.36, headSize * (isKoala ? 0.45 : 0.56), 0]}
+              scale={[earScale, earScale, 0.65]}
             >
               <mesh castShadow>
-                <sphereGeometry args={[0.23, 16, 16]} />
+                <sphereGeometry args={[earRadius, 16, 16]} />
                 <meshStandardMaterial {...bodyMatProps} />
               </mesh>
-              <mesh position={[0, 0, 0.14]}>
-                <sphereGeometry args={[0.13, 12, 12]} />
+              <mesh position={[0, 0, earRadius * 0.58]}>
+                <sphereGeometry args={[earRadius * 0.56, 12, 12]} />
                 <meshStandardMaterial color={palette.secondary} roughness={0.85} />
               </mesh>
             </group>

@@ -289,10 +289,10 @@ export function PuzzleTundraScene() {
       addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, 0.65 + bearWidth * 0.2);
     }
 
-    // Heroic lower chase angle framing the aurora, mountains & bear!
-    const desiredCam = new THREE.Vector3(playerPos.current.x, playerPos.current.y + 6.8, playerPos.current.z + 12.2);
+    // Heroic chase angle framing the 3x portrait head, aurora, mountains & bear!
+    const desiredCam = new THREE.Vector3(playerPos.current.x, playerPos.current.y + 8.0, playerPos.current.z + 13.8);
     camera.position.lerp(desiredCam, 0.08);
-    camera.lookAt(playerPos.current.x, playerPos.current.y + 2.0, playerPos.current.z - 4.0);
+    camera.lookAt(playerPos.current.x, playerPos.current.y + 2.5, playerPos.current.z - 4.0);
 
     let foundZoneId: string | null = null;
     for (const z of zones) {
