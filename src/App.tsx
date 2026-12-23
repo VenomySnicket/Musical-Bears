@@ -53,6 +53,8 @@ export default function App() {
   const bossDefeated = useGameStore((s) => s.bossDefeated);
   const carryingRivalFlag = useGameStore((s) => s.carryingRivalFlag);
   const wheelchairSurging = useGameStore((s) => s.wheelchairSurging);
+  const bbfTeamSize = useGameStore((s) => s.bbfTeamSize);
+  const setBbfTeamSize = useGameStore((s) => s.setBbfTeamSize);
 
   // Sample exact dominant colors from the active bear's OpenSea portrait!
   useEffect(() => {
@@ -236,6 +238,17 @@ export default function App() {
               }`}
             >
               {bbfRanked ? 'Ranked (Clean Field)' : 'Custom (Obstacles)'}
+            </button>
+            <button
+              onClick={() => {
+                const sizes = [11, 15, 20, 28];
+                const next = sizes[(sizes.indexOf(bbfTeamSize) + 1) % sizes.length] ?? 11;
+                setBbfTeamSize(next);
+              }}
+              className="rounded-lg bg-white/10 px-2.5 py-1 font-mono font-bold text-emerald-300 hover:bg-white/20"
+              title="Cycle Battle Bear Flag team size"
+            >
+              {bbfTeamSize}v{bbfTeamSize} ({bbfTeamSize * 2})
             </button>
             {!bbfRanked && (
               <>

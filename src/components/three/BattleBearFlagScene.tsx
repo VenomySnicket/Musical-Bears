@@ -66,6 +66,7 @@ export function BattleBearFlagScene() {
   const incrementFlagsSnatched = useGameStore((s) => s.incrementFlagsSnatched);
   const setWheelchairSurging = useGameStore((s) => s.setWheelchairSurging);
   const bbfTheme = useGameStore((s) => s.bbfTheme);
+  const bbfTeamSize = useGameStore((s) => s.bbfTeamSize);
   const setToast = useGameStore((s) => s.setToast);
   const addSplatter = useGameStore((s) => s.addSplatter);
   const splatters = useGameStore((s) => s.splatters);
@@ -102,11 +103,57 @@ export function BattleBearFlagScene() {
     return geo;
   }, []);
 
-  const rivalBears = useMemo(() => {
-    const b1 = CATALOG.bears.find((b) => b.num === 7) || CATALOG.bears[1];
-    const b2 = CATALOG.bears.find((b) => b.num === 23) || CATALOG.bears[2];
-    return [b1, b2];
-  }, []);
+  // Build massive multi-squad Blue & Red teams using real OpenSea portraits
+  const squadBears = useMemo(() => {
+    const all: Array<{
+      key: string;
+      team: 'blue' | 'red';
+      bear: (typeof CATALOG.bears)[number];
+      baseX: number;
+      baseZ: number;
+      ampX: number;
+      ampZ: number;
+      phase: number;
+      wheelchair: boolean;
+      koala: boolean;
+    }> = [];
+    const pool = CATALOG.bears;
+    // Blue allies (player fills slot 0)
+    for (let i = 1; i < bbfTeamSize; i++) {
+      const lane = (i % 5) - 2;
+      const depth = Math.floor(i / 5);
+      all.push({
+        key: `blue-${i}`,
+        team: 'blue',
+        bear: pool[(i * 3) % pool.length],
+        baseX: -16 + depth * 4.5,
+        baseZ: lane * 4.4,
+        ampX: 2.2 + (i % 3) * 0.8,
+        ampZ: 1.6 + (i % 2) * 0.9,
+        phase: i * 1.15,
+        wheelchair: i % 4 === 0,
+        koala: i % 7 === 0,
+      });
+    }
+    // Red opponents
+    for (let i = 0; i < bbfTeamSize; i++) {
+      const lane = (i % 5) - 2;
+      const depth = Math.floor(i / 5);
+      all.push({
+        key: `red-${i}`,
+        team: 'red',
+        bear: pool[(i * 5 + 2) % pool.length],
+        baseX: 16 - depth * 4.5,
+        baseZ: lane * 4.4,
+        ampX: 2.4 + (i % 3) * 0.8,
+        ampZ: 1.8 + (i % 2) * 0.8,
+        phase: i * 1.37 + 0.8,
+        wheelchair: i % 4 === 1,
+        koala: i % 6 === 0,
+      });
+    }
+    return all;
+  }, [bbfTeamSize]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -183,15 +230,20 @@ export function BattleBearFlagScene() {
     }
 
     if (snatchCd.current > 0) snatchCd.current -= dt;
-    rivalBears.forEach((_b, idx) => {
+    squadBears.forEach((sb, idx) => {
       const ref = botRefs.current[idx];
       if (!ref) return;
-      const bx = Math.cos(t * (0.45 + idx * 0.14) + idx * 2.4) * (9 + idx * 3);
-      const bz = Math.sin(t * (0.55 + idx * 0.1) + idx * 1.9) * (5 + idx * 2);
+      const bx = Math.max(-FIELD_W / 2 + 2, Math.min(FIELD_W / 2 - 2, sb.baseX + Math.cos(t * 0.52 + sb.phase) * sb.ampX));
+      const bz = Math.max(-FIELD_L / 2 + 2, Math.min(FIELD_L / 2 - 2, sb.baseZ + Math.sin(t * 0.62 + sb.phase) * sb.ampZ));
       const by = getHillHeight(bx, bz);
       ref.position.set(bx, by, bz);
-      ref.rotation.y = Math.atan2(-Math.sin(t * 0.45), Math.cos(t * 0.55));
-      if (!carryingRivalFlag && snatchCd.current <= 0 && Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz) < 2.6) {
+      ref.rotation.y = Math.atan2(-Math.sin(t * 0.52 + sb.phase), Math.cos(t * 0.62 + sb.phase));
+      if (
+        sb.team === 'red' &&
+        !carryingRivalFlag &&
+        snatchCd.current <= 0 &&
+        Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz) < 2.6
+      ) {
         snatchCd.current = 2.0;
         setCarryingRivalFlag(true);
         incrementFlagsSnatched();
@@ -441,23 +493,28 @@ export function BattleBearFlagScene() {
           );
         })}
 
-      {/* Rival Flag Bears */}
-      {rivalBears.map((b, i) => (
+      {/* Full Multi-Squad Blue & Red Flag Bear Teams */}
+      {squadBears.map((sb, i) => (
         <group
-          key={b.id}
+          key={sb.key}
+          position={[sb.baseX, getHillHeight(sb.baseX, sb.baseZ), sb.baseZ]}
           ref={(el) => {
             botRefs.current[i] = el;
           }}
         >
           <BearCharacter
-            imageUrl={b.imageUrl}
-            palette={{ primary: i === 0 ? '#ef4444' : '#f97316', secondary: '#fecaca', accent: '#f43f5e', glow: '#fb7185' }}
-            archetype={i === 0 ? 'koala' : 'normal'}
-            materialMode={b.isLegacy ? 'silver' : 'fur'}
+            imageUrl={sb.bear.imageUrl}
+            palette={
+              sb.team === 'blue'
+                ? { primary: '#0284c7', secondary: '#bae6fd', accent: '#38bdf8', glow: '#7dd3fc' }
+                : { primary: '#dc2626', secondary: '#fecaca', accent: '#f43f5e', glow: '#fb7185' }
+            }
+            archetype={sb.koala ? 'koala' : 'normal'}
+            materialMode={sb.bear.isLegacy ? 'silver' : 'fur'}
             showFlagBelt
-            flagColor="#f43f5e"
-            useWheelchair={i === 1}
-            speedRef={botSpeedRefs.current[i]}
+            flagColor={sb.team === 'blue' ? '#38bdf8' : '#f43f5e'}
+            useWheelchair={sb.wheelchair}
+            speedRef={botSpeedRefs.current[i % botSpeedRefs.current.length]}
           />
         </group>
       ))}

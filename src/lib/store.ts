@@ -153,6 +153,8 @@ interface GameState {
   setWheelchairSurging: (v: boolean) => void;
   bbfTheme: 'turf' | 'ice' | 'clay' | 'neon';
   setBbfTheme: (t: 'turf' | 'ice' | 'clay' | 'neon') => void;
+  bbfTeamSize: number;
+  setBbfTeamSize: (n: number) => void;
 
   // Puzzle Tundra Biome, Boss Battle & Level Builder
   tundraBiome: 'aurora' | 'sepia' | 'swamp' | 'afterparty';
@@ -335,6 +337,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   setWheelchairSurging: (wheelchairSurging) => set({ wheelchairSurging }),
   bbfTheme: 'turf',
   setBbfTheme: (bbfTheme) => set({ bbfTheme }),
+  bbfTeamSize: 11,
+  setBbfTeamSize: (bbfTeamSize) => set({ bbfTeamSize: Math.max(4, Math.min(28, bbfTeamSize)) }),
 
   tundraBiome: 'aurora',
   setTundraBiome: (tundraBiome) => set({ tundraBiome }),
