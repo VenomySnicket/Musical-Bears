@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
 import {
   Accessibility,
   Flag,
@@ -83,7 +84,16 @@ export default function App() {
       }}
     >
       {/* 3D World Canvas */}
-      <Canvas shadows camera={{ position: [0, 8.5, 27], fov: 50 }} dpr={[1, 2]}>
+      <Canvas
+        shadows="percentage"
+        camera={{ position: [0, 7.2, 24], fov: 48 }}
+        dpr={[1, 2]}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.12,
+        }}
+      >
         {mode === 'tundra' ? <PuzzleTundraScene /> : <BattleBearFlagScene />}
       </Canvas>
 

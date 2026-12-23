@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import type { BearPalette, BodyArchetype, BodyMaterial } from '../../types';
-import { createNebulaTexture, createWatercolorTexture, createWoodTexture } from './ProceduralTextures';
+import {
+  createHammeredMetalBump,
+  createNebulaTexture,
+  createWatercolorTexture,
+  createWoodTexture,
+} from './ProceduralTextures';
 
 interface BearCharacterProps {
   imageUrl: string;
@@ -48,7 +54,7 @@ export function BearCharacter({
   const rightLegRef = useRef<THREE.Group>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
-  const flagRef = useRef<THREE.Mesh>(null);
+  const flagRef = useRef<THREE.Group>(null);
   const leftWheelRef = useRef<THREE.Group>(null);
   const rightWheelRef = useRef<THREE.Group>(null);
   const glowRef = useRef<THREE.Mesh>(null);
@@ -66,7 +72,7 @@ export function BearCharacter({
           return;
         }
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
+        tex.anisotropy = 8;
         setFaceTexture(tex);
       },
       undefined,
@@ -81,93 +87,121 @@ export function BearCharacter({
 
   const nebulaTex = useMemo(() => createNebulaTexture(), []);
   const woodTex = useMemo(() => createWoodTexture(), []);
+  const metalBump = useMemo(() => createHammeredMetalBump(), []);
   const watercolorTex = useMemo(
     () => createWatercolorTexture(palette.primary, palette.accent),
     [palette.primary, palette.accent]
   );
 
-  // Determine effective body material props
+  // Rich PBR material settings driven by portrait palette & Legacy tier
   const bodyMatProps = useMemo(() => {
     const mode = materialMode === 'auto' ? (archetype === 'gummy' ? 'water' : 'fur') : materialMode;
     switch (mode) {
       case 'gold':
-        return { color: '#f5b82e', metalness: 0.92, roughness: 0.16, emissive: '#78350f', emissiveIntensity: 0.18 };
+        return {
+          color: '#fbbf24',
+          metalness: 0.94,
+          roughness: 0.18,
+          bumpMap: metalBump,
+          bumpScale: 0.025,
+          emissive: '#92400e',
+          emissiveIntensity: 0.16,
+        };
       case 'silver':
-        return { color: '#e2e8f0', metalness: 0.94, roughness: 0.14, emissive: '#334155', emissiveIntensity: 0.12 };
+        return {
+          color: '#f1f5f9',
+          metalness: 0.96,
+          roughness: 0.15,
+          bumpMap: metalBump,
+          bumpScale: 0.02,
+          emissive: '#475569',
+          emissiveIntensity: 0.1,
+        };
       case 'gemstone':
         return {
           color: palette.accent,
-          metalness: 0.25,
-          roughness: 0.08,
+          metalness: 0.32,
+          roughness: 0.06,
           transparent: true,
-          opacity: 0.88,
+          opacity: 0.9,
           emissive: palette.glow,
-          emissiveIntensity: 0.42,
+          emissiveIntensity: 0.48,
         };
       case 'nebula':
         return {
           map: nebulaTex,
           color: '#ffffff',
-          metalness: 0.3,
-          roughness: 0.25,
-          emissive: '#6d28d9',
-          emissiveIntensity: 0.45,
+          metalness: 0.28,
+          roughness: 0.22,
+          emissive: '#7c3aed',
+          emissiveIntensity: 0.52,
         };
       case 'watercolor':
         return {
           map: watercolorTex,
           color: '#ffffff',
           metalness: 0.02,
-          roughness: 0.88,
+          roughness: 0.9,
         };
       case 'metal':
-        return { color: palette.primary, metalness: 0.78, roughness: 0.28 };
+        return {
+          color: palette.primary,
+          metalness: 0.84,
+          roughness: 0.24,
+          bumpMap: metalBump,
+          bumpScale: 0.02,
+        };
       case 'wood':
-        return { map: woodTex, color: '#d9a46c', metalness: 0.04, roughness: 0.86 };
+        return {
+          map: woodTex,
+          color: '#e0a96d',
+          metalness: 0.04,
+          roughness: 0.84,
+        };
       case 'water':
         return {
           color: palette.accent,
-          metalness: 0.05,
-          roughness: 0.08,
+          metalness: 0.08,
+          roughness: 0.06,
           transparent: true,
-          opacity: archetype === 'gummy' ? 0.78 : 0.85,
+          opacity: archetype === 'gummy' ? 0.82 : 0.88,
           emissive: palette.primary,
-          emissiveIntensity: 0.16,
+          emissiveIntensity: 0.2,
         };
       case 'elemental':
         return {
           color: palette.accent,
-          metalness: 0.2,
-          roughness: 0.35,
+          metalness: 0.22,
+          roughness: 0.3,
           emissive: palette.glow,
-          emissiveIntensity: 0.55,
+          emissiveIntensity: 0.65,
         };
       default:
         return {
           color: archetype === 'koala' ? '#94a3b8' : palette.primary,
-          metalness: archetype === 'gummy' ? 0.05 : 0.06,
-          roughness: archetype === 'gummy' ? 0.14 : archetype === 'teddy' ? 0.96 : 0.72,
+          metalness: archetype === 'gummy' ? 0.08 : 0.06,
+          roughness: archetype === 'gummy' ? 0.1 : archetype === 'teddy' ? 0.95 : 0.62,
           transparent: archetype === 'gummy',
-          opacity: archetype === 'gummy' ? 0.82 : 1,
+          opacity: archetype === 'gummy' ? 0.84 : 1,
         };
     }
-  }, [materialMode, archetype, palette, nebulaTex, woodTex, watercolorTex]);
+  }, [materialMode, archetype, palette, nebulaTex, woodTex, watercolorTex, metalBump]);
 
   // Square block head with the ENTIRE bear portrait on ALL 4 vertical sides
   const headMaterials = useMemo(() => {
     const sideMat = faceTexture
       ? new THREE.MeshStandardMaterial({
           map: faceTexture,
-          roughness: 0.42,
+          roughness: 0.36,
           metalness: 0.04,
           emissive: isAnimated ? new THREE.Color(palette.glow) : new THREE.Color('#000000'),
-          emissiveIntensity: isAnimated ? 0.18 : 0,
+          emissiveIntensity: isAnimated ? 0.24 : 0,
         })
-      : new THREE.MeshStandardMaterial({ color: palette.primary, roughness: 0.55 });
+      : new THREE.MeshStandardMaterial({ color: palette.primary, roughness: 0.5 });
     const capMat = new THREE.MeshStandardMaterial({
-      color: palette.primary,
-      roughness: 0.65,
-      metalness: materialMode === 'gold' || materialMode === 'silver' ? 0.8 : 0.08,
+      color: materialMode === 'gold' ? '#fbbf24' : materialMode === 'silver' ? '#e2e8f0' : palette.primary,
+      roughness: materialMode === 'gold' || materialMode === 'silver' ? 0.18 : 0.55,
+      metalness: materialMode === 'gold' || materialMode === 'silver' ? 0.92 : 0.12,
     });
     // BoxGeometry order: +X, -X, +Y (top), -Y (bottom), +Z (front), -Z (back)
     return [sideMat, sideMat, capMat, capMat, sideMat, sideMat];
@@ -177,30 +211,32 @@ export function BearCharacter({
     const t = state.clock.elapsedTime;
     const spd = speedRef ? speedRef.current : 0.25;
     const moving = spd > 0.15;
-    const swing = moving ? Math.sin(t * 10) * Math.min(0.65, spd * 0.1) : Math.sin(t * 2.2) * 0.06;
+    const swing = moving ? Math.sin(t * 10) * Math.min(0.62, spd * 0.095) : Math.sin(t * 2.2) * 0.05;
 
-    if (leftArmRef.current) leftArmRef.current.rotation.x = swing;
-    if (rightArmRef.current) rightArmRef.current.rotation.x = -swing;
-    if (leftLegRef.current) leftLegRef.current.rotation.x = useWheelchair ? -1.15 : -swing * 0.9;
-    if (rightLegRef.current) rightLegRef.current.rotation.x = useWheelchair ? -1.15 : swing * 0.9;
+    if (leftArmRef.current) leftArmRef.current.rotation.x = useWheelchair ? -0.55 + swing * 0.4 : swing;
+    if (rightArmRef.current) rightArmRef.current.rotation.x = useWheelchair ? -0.55 - swing * 0.4 : -swing;
+    if (leftLegRef.current) leftLegRef.current.rotation.x = useWheelchair ? -1.25 : -swing * 0.85;
+    if (rightLegRef.current) rightLegRef.current.rotation.x = useWheelchair ? -1.25 : swing * 0.85;
 
     if (bodyRef.current) {
       bodyRef.current.position.y =
-        (useWheelchair ? 0.72 : 0.0) + (moving ? Math.abs(Math.sin(t * 10)) * 0.09 : Math.sin(t * 2.4) * 0.03);
+        (useWheelchair ? 0.72 : 0.0) + (moving ? Math.abs(Math.sin(t * 10)) * (useWheelchair ? 0.03 : 0.085) : Math.sin(t * 2.4) * 0.025);
     }
     if (headRef.current) {
-      headRef.current.rotation.z = moving ? Math.sin(t * 5) * 0.045 : Math.sin(t * 1.5) * 0.025;
+      headRef.current.rotation.z = moving ? Math.sin(t * 5) * 0.045 : Math.sin(t * 1.5) * 0.022;
+      headRef.current.rotation.y = moving ? Math.sin(t * 2.5) * 0.04 : 0;
     }
     if (flagRef.current) {
-      flagRef.current.rotation.y = Math.sin(t * 8) * 0.28;
+      flagRef.current.rotation.y = Math.sin(t * 8.5) * 0.26;
+      flagRef.current.rotation.z = -0.22 + Math.sin(t * 5.2) * 0.06;
     }
     if (useWheelchair && leftWheelRef.current && rightWheelRef.current) {
-      const spin = delta * spd * 1.7;
+      const spin = delta * spd * 1.9;
       leftWheelRef.current.rotation.x += spin;
       rightWheelRef.current.rotation.x += spin;
     }
     if (glowRef.current) {
-      const s = 1 + Math.sin(t * 4.5) * 0.08;
+      const s = 1 + Math.sin(t * 4.5) * 0.09;
       glowRef.current.scale.set(s, s, s);
     }
   });
@@ -208,210 +244,270 @@ export function BearCharacter({
   const isKoala = archetype === 'koala';
   const isVillain = archetype === 'villain';
   const earScale = isKoala ? 1.65 : 1;
-  const torsoW = 0.88 * width;
-  const torsoH = 0.95 * height;
-  const torsoD = 0.68 * Math.min(1.3, width);
-  const headSize = 0.92 * ((width * 0.45 + height * 0.55) * 0.92);
+  const torsoW = 0.94 * width;
+  const torsoH = 0.96 * height;
+  const torsoD = 0.74 * Math.min(1.32, width);
+  const headSize = 0.96 * ((width * 0.44 + height * 0.56) * 0.94);
+  const trimColor = materialMode === 'gold' ? '#fde047' : materialMode === 'silver' ? '#e2e8f0' : palette.accent;
 
   // Skip 3D hat/glasses/goatee pop-outs on Animated bears per spec
   const showPopouts = !isAnimated;
 
+  const renderWheel = (side: -1 | 1, ref: React.RefObject<THREE.Group>) => (
+    <group position={[side * (0.72 * width), 0.56, -0.1]} rotation={[0, 0, side * -0.07]}>
+      <group ref={ref}>
+        {/* Outer rubber tire */}
+        <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <torusGeometry args={[0.52, 0.062, 14, 32]} />
+          <meshStandardMaterial color="#0f172a" roughness={0.85} />
+        </mesh>
+        {/* Push rim */}
+        <mesh position={[side * 0.065, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.42, 0.022, 10, 28]} />
+          <meshStandardMaterial color="#f8fafc" metalness={0.88} roughness={0.2} />
+        </mesh>
+        {/* Colored translucent wheel disc */}
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.44, 0.44, 0.028, 24]} />
+          <meshStandardMaterial color={palette.accent} transparent opacity={0.42} metalness={0.45} roughness={0.25} />
+        </mesh>
+        {/* Radial spokes */}
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} rotation={[i * (Math.PI / 4), 0, 0]}>
+            <cylinderGeometry args={[0.014, 0.014, 0.92, 6]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.2} />
+          </mesh>
+        ))}
+        {/* Hub cap */}
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.09, 0.09, 0.14, 16]} />
+          <meshStandardMaterial color={trimColor} metalness={0.88} roughness={0.2} emissive={palette.accent} emissiveIntensity={0.2} />
+        </mesh>
+      </group>
+    </group>
+  );
+
   return (
     <group>
-      {/* Optional Wheelchair Chassis (Battle Bear Flag tactical mode) */}
+      {/* Premium Stylized 3D Wheelchair (Battle Bear Flag tactical mode) */}
       {useWheelchair && (
-        <group position={[0, 0, 0]}>
-          {/* Seat frame */}
-          <mesh position={[0, 0.72, -0.05]} castShadow>
-            <boxGeometry args={[1.15 * width, 0.14, 0.96]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.35} />
-          </mesh>
-          {/* Backrest */}
-          <mesh position={[0, 1.15, -0.48]} castShadow>
-            <boxGeometry args={[1.05 * width, 0.78, 0.12]} />
-            <meshStandardMaterial color={palette.accent} metalness={0.3} roughness={0.45} />
-          </mesh>
-          {/* Big Rear Wheels */}
-          <group ref={leftWheelRef} position={[-0.68 * width, 0.56, -0.14]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-              <torusGeometry args={[0.52, 0.065, 10, 24]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.85} />
-            </mesh>
-            <mesh rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.45, 0.45, 0.04, 16]} />
-              <meshStandardMaterial color={palette.accent} transparent opacity={0.5} metalness={0.4} roughness={0.3} />
-            </mesh>
-          </group>
-          <group ref={rightWheelRef} position={[0.68 * width, 0.56, -0.14]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-              <torusGeometry args={[0.52, 0.065, 10, 24]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.85} />
-            </mesh>
-            <mesh rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.45, 0.45, 0.04, 16]} />
-              <meshStandardMaterial color={palette.accent} transparent opacity={0.5} metalness={0.4} roughness={0.3} />
-            </mesh>
-          </group>
-          {/* Front Casters */}
-          <mesh position={[-0.45 * width, 0.18, 0.45]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.16, 0.16, 0.08, 12]} />
-            <meshStandardMaterial color="#334155" />
-          </mesh>
-          <mesh position={[0.45 * width, 0.18, 0.45]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.16, 0.16, 0.08, 12]} />
-            <meshStandardMaterial color="#334155" />
-          </mesh>
+        <group>
+          {/* Contoured padded seat */}
+          <RoundedBox args={[1.18 * width, 0.16, 0.96]} radius={0.05} position={[0, 0.72, -0.02]} castShadow receiveShadow>
+            <meshStandardMaterial color="#1e293b" roughness={0.55} metalness={0.35} />
+          </RoundedBox>
+          {/* Side frame rails */}
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh position={[side * 0.56 * width, 0.66, 0.14]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.04, 0.04, 0.98, 10]} />
+                <meshStandardMaterial color="#e2e8f0" metalness={0.88} roughness={0.2} />
+              </mesh>
+              {/* Armrest */}
+              <RoundedBox args={[0.1, 0.08, 0.72]} radius={0.03} position={[side * 0.58 * width, 1.06, -0.06]} castShadow>
+                <meshStandardMaterial color="#0f172a" roughness={0.5} />
+              </RoundedBox>
+              <mesh position={[side * 0.58 * width, 0.88, 0.2]}>
+                <cylinderGeometry args={[0.028, 0.028, 0.36, 8]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.22} />
+              </mesh>
+              {/* Front caster wheel + fork */}
+              <mesh position={[side * 0.44 * width, 0.36, 0.46]} rotation={[0.25, 0, 0]}>
+                <cylinderGeometry args={[0.026, 0.026, 0.38, 8]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+              </mesh>
+              <mesh position={[side * 0.44 * width, 0.17, 0.5]} rotation={[0, 0, Math.PI / 2]} castShadow>
+                <cylinderGeometry args={[0.17, 0.17, 0.09, 18]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.75} />
+              </mesh>
+            </group>
+          ))}
+          {/* Sculpted Footplate */}
+          <RoundedBox args={[0.88 * width, 0.055, 0.34]} radius={0.02} position={[0, 0.26, 0.54]} castShadow>
+            <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.35} />
+          </RoundedBox>
+          {/* Backrest with team accent stripe */}
+          <RoundedBox args={[1.08 * width, 0.82, 0.12]} radius={0.05} position={[0, 1.18, -0.46]} castShadow>
+            <meshStandardMaterial color={palette.accent} roughness={0.42} metalness={0.25} />
+          </RoundedBox>
+          <RoundedBox args={[0.92 * width, 0.16, 0.14]} radius={0.02} position={[0, 1.38, -0.46]}>
+            <meshStandardMaterial color="#f8fafc" roughness={0.5} />
+          </RoundedBox>
+          {renderWheel(-1, leftWheelRef)}
+          {renderWheel(1, rightWheelRef)}
         </group>
       )}
 
       <group ref={bodyRef}>
         {/* Animated Bear Glow Aura */}
         {isAnimated && (
-          <mesh ref={glowRef} position={[0, torsoH * 0.9 + headSize * 0.4, 0]}>
-            <sphereGeometry args={[Math.max(torsoW, headSize) * 1.12, 18, 18]} />
-            <meshBasicMaterial color={palette.glow} transparent opacity={0.18} depthWrite={false} />
+          <mesh ref={glowRef} position={[0, torsoH * 0.9 + headSize * 0.42, 0]}>
+            <sphereGeometry args={[Math.max(torsoW, headSize) * 1.16, 24, 24]} />
+            <meshBasicMaterial color={palette.glow} transparent opacity={0.2} depthWrite={false} />
           </mesh>
         )}
 
-        {/* Torso */}
-        <mesh position={[0, 0.55 + torsoH * 0.5, 0]} castShadow receiveShadow>
-          <boxGeometry args={[torsoW, torsoH, torsoD]} />
+        {/* Rounded Sculpted Bear Torso */}
+        <RoundedBox args={[torsoW, torsoH, torsoD]} radius={0.2} smoothness={4} position={[0, 0.56 + torsoH * 0.5, 0]} castShadow receiveShadow>
           <meshStandardMaterial {...bodyMatProps} />
+        </RoundedBox>
+
+        {/* Rounded Belly Patch */}
+        <RoundedBox
+          args={[torsoW * 0.56, torsoH * 0.56, 0.08]}
+          radius={0.04}
+          smoothness={3}
+          position={[0, 0.56 + torsoH * 0.46, torsoD * 0.5 - 0.01]}
+        >
+          <meshStandardMaterial color={palette.secondary} roughness={0.82} />
+        </RoundedBox>
+
+        {/* Collar Scarf / Neck Trim */}
+        <mesh position={[0, 0.56 + torsoH + 0.01, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[Math.min(torsoW, torsoD) * 0.46, 0.085, 10, 24]} />
+          <meshStandardMaterial color={trimColor} roughness={0.48} metalness={0.25} />
         </mesh>
 
-        {/* Belly Patch */}
-        <mesh position={[0, 0.55 + torsoH * 0.45, torsoD * 0.5 + 0.02]}>
-          <boxGeometry args={[torsoW * 0.56, torsoH * 0.54, 0.04]} />
-          <meshStandardMaterial color={palette.secondary} roughness={0.85} />
+        {/* Stubby Fluffy Tail */}
+        <mesh position={[0, 0.7, -torsoD * 0.5 - 0.09]} castShadow>
+          <sphereGeometry args={[0.21, 14, 14]} />
+          <meshStandardMaterial color={palette.secondary} roughness={0.82} />
         </mesh>
 
-        {/* Stubby Bear Tail */}
-        <mesh position={[0, 0.68, -torsoD * 0.5 - 0.12]} castShadow>
-          <sphereGeometry args={[0.18, 10, 10]} />
-          <meshStandardMaterial color={palette.secondary} roughness={0.8} />
-        </mesh>
-
-        {/* Villain Shoulder Spikes */}
+        {/* Anime Villain Shoulder Armor Spikes */}
         {isVillain && (
           <>
-            <mesh position={[-torsoW * 0.6, 0.55 + torsoH * 0.92, 0]} rotation={[0, 0, 0.55]} castShadow>
-              <coneGeometry args={[0.18, 0.52, 6]} />
-              <meshStandardMaterial color="#0f172a" emissive={palette.accent} emissiveIntensity={0.45} />
+            <mesh position={[-torsoW * 0.58, 0.56 + torsoH * 0.9, 0]} rotation={[0, 0, 0.62]} castShadow>
+              <coneGeometry args={[0.22, 0.62, 6]} />
+              <meshStandardMaterial color="#0f172a" emissive={palette.accent} emissiveIntensity={0.65} metalness={0.75} roughness={0.2} />
             </mesh>
-            <mesh position={[torsoW * 0.6, 0.55 + torsoH * 0.92, 0]} rotation={[0, 0, -0.55]} castShadow>
-              <coneGeometry args={[0.18, 0.52, 6]} />
-              <meshStandardMaterial color="#0f172a" emissive={palette.accent} emissiveIntensity={0.45} />
+            <mesh position={[torsoW * 0.58, 0.56 + torsoH * 0.9, 0]} rotation={[0, 0, -0.62]} castShadow>
+              <coneGeometry args={[0.22, 0.62, 6]} />
+              <meshStandardMaterial color="#0f172a" emissive={palette.accent} emissiveIntensity={0.65} metalness={0.75} roughness={0.2} />
             </mesh>
           </>
         )}
 
-        {/* Battle Bear Flag Belt & Detachable Flag */}
+        {/* Premium Battle Bear Flag Belt & Waving Banner */}
         {showFlagBelt && (
-          <group position={[0, 0.68 + torsoH * 0.16, 0]}>
-            <mesh castShadow>
-              <boxGeometry args={[torsoW + 0.1, 0.18, torsoD + 0.1]} />
-              <meshStandardMaterial color="#0f172a" metalness={0.5} roughness={0.35} />
-            </mesh>
-            <mesh position={[0, 0, torsoD * 0.5 + 0.07]}>
-              <boxGeometry args={[0.26, 0.18, 0.06]} />
-              <meshStandardMaterial color="#facc15" metalness={0.85} roughness={0.2} />
-            </mesh>
+          <group position={[0, 0.7 + torsoH * 0.16, 0]}>
+            <RoundedBox args={[torsoW + 0.12, 0.2, torsoD + 0.12]} radius={0.05} castShadow>
+              <meshStandardMaterial color="#0f172a" metalness={0.55} roughness={0.35} />
+            </RoundedBox>
+            {/* Gold Championship Buckle */}
+            <RoundedBox args={[0.3, 0.22, 0.08]} radius={0.03} position={[0, 0, torsoD * 0.5 + 0.07]}>
+              <meshStandardMaterial color="#facc15" metalness={0.92} roughness={0.16} emissive="#a16207" emissiveIntensity={0.25} />
+            </RoundedBox>
             {hasFlag && (
-              <mesh ref={flagRef} position={[torsoW * 0.5 + 0.24, -0.05, 0]} rotation={[0, 0, -0.25]} castShadow>
-                <boxGeometry args={[0.42, 0.66, 0.04]} />
-                <meshStandardMaterial color={flagColor} emissive={flagColor} emissiveIntensity={0.3} side={THREE.DoubleSide} />
-              </mesh>
+              <group ref={flagRef} position={[torsoW * 0.5 + 0.08, 0, 0]}>
+                <mesh position={[0.26, -0.06, 0]} rotation={[0, 0, -0.22]} castShadow>
+                  <boxGeometry args={[0.48, 0.74, 0.045]} />
+                  <meshStandardMaterial color={flagColor} emissive={flagColor} emissiveIntensity={0.42} roughness={0.4} side={THREE.DoubleSide} />
+                </mesh>
+                <mesh position={[0.34, -0.44, 0]} rotation={[0, 0, -0.22]}>
+                  <boxGeometry args={[0.5, 0.07, 0.05]} />
+                  <meshStandardMaterial color="#facc15" metalness={0.85} roughness={0.2} />
+                </mesh>
+              </group>
             )}
           </group>
         )}
 
-        {/* Arms */}
-        <group ref={leftArmRef} position={[-torsoW * 0.5 - 0.16, 0.55 + torsoH * 0.82, 0]}>
-          <mesh position={[0, -0.28 * height, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.62 * height, 0.28]} />
+        {/* Rounded Sculpted Arms + Paws */}
+        <group ref={leftArmRef} position={[-torsoW * 0.5 - 0.16, 0.56 + torsoH * 0.8, 0]}>
+          <RoundedBox args={[0.3, 0.64 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.28 * height, 0]} castShadow>
             <meshStandardMaterial {...bodyMatProps} />
+          </RoundedBox>
+          <mesh position={[0, -0.58 * height, 0.03]} castShadow>
+            <sphereGeometry args={[0.145, 12, 12]} />
+            <meshStandardMaterial color={palette.secondary} roughness={0.78} />
           </mesh>
         </group>
-        <group ref={rightArmRef} position={[torsoW * 0.5 + 0.16, 0.55 + torsoH * 0.82, 0]}>
-          <mesh position={[0, -0.28 * height, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.62 * height, 0.28]} />
+        <group ref={rightArmRef} position={[torsoW * 0.5 + 0.16, 0.56 + torsoH * 0.8, 0]}>
+          <RoundedBox args={[0.3, 0.64 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.28 * height, 0]} castShadow>
             <meshStandardMaterial {...bodyMatProps} />
-          </mesh>
-        </group>
-
-        {/* Legs */}
-        <group ref={leftLegRef} position={[-torsoW * 0.26, 0.58, 0]}>
-          <mesh position={[0, -0.28, 0]} castShadow>
-            <boxGeometry args={[0.32, 0.56, 0.36]} />
-            <meshStandardMaterial {...bodyMatProps} />
-          </mesh>
-        </group>
-        <group ref={rightLegRef} position={[torsoW * 0.26, 0.58, 0]}>
-          <mesh position={[0, -0.28, 0]} castShadow>
-            <boxGeometry args={[0.32, 0.56, 0.36]} />
-            <meshStandardMaterial {...bodyMatProps} />
+          </RoundedBox>
+          <mesh position={[0, -0.58 * height, 0.03]} castShadow>
+            <sphereGeometry args={[0.145, 12, 12]} />
+            <meshStandardMaterial color={palette.secondary} roughness={0.78} />
           </mesh>
         </group>
 
-        {/* Square Block Head with FULL Bear Portrait on ALL 4 sides */}
-        <group ref={headRef} position={[0, 0.55 + torsoH + headSize * 0.5 + 0.04, 0]}>
+        {/* Rounded Sculpted Legs + Foot Pads */}
+        <group ref={leftLegRef} position={[-torsoW * 0.25, 0.58, 0]}>
+          <RoundedBox args={[0.34, 0.58, 0.38]} radius={0.12} smoothness={3} position={[0, -0.28, 0]} castShadow>
+            <meshStandardMaterial {...bodyMatProps} />
+          </RoundedBox>
+        </group>
+        <group ref={rightLegRef} position={[torsoW * 0.25, 0.58, 0]}>
+          <RoundedBox args={[0.34, 0.58, 0.38]} radius={0.12} smoothness={3} position={[0, -0.28, 0]} castShadow>
+            <meshStandardMaterial {...bodyMatProps} />
+          </RoundedBox>
+        </group>
+
+        {/* Framed Square Block Head with FULL Bear Portrait on ALL 4 sides */}
+        <group ref={headRef} position={[0, 0.56 + torsoH + headSize * 0.5 + 0.08, 0]}>
           <mesh material={headMaterials} castShadow receiveShadow>
             <boxGeometry args={[headSize, headSize, headSize]} />
           </mesh>
 
-          {/* Bear Ears (oversized fluffy ears for Koala joke archetype!) */}
-          <mesh
-            position={[-headSize * 0.38, headSize * (isKoala ? 0.44 : 0.56), 0]}
-            scale={[earScale, earScale, 0.7]}
-            castShadow
-          >
-            <sphereGeometry args={[0.22, 12, 12]} />
-            <meshStandardMaterial {...bodyMatProps} />
-          </mesh>
-          <mesh
-            position={[headSize * 0.38, headSize * (isKoala ? 0.44 : 0.56), 0]}
-            scale={[earScale, earScale, 0.7]}
-            castShadow
-          >
-            <sphereGeometry args={[0.22, 12, 12]} />
-            <meshStandardMaterial {...bodyMatProps} />
-          </mesh>
+          {/* Subtle Artistic Corner Frame Trim */}
+          <RoundedBox args={[headSize + 0.05, 0.06, headSize + 0.05]} radius={0.02} position={[0, headSize * 0.5, 0]}>
+            <meshStandardMaterial color={trimColor} metalness={0.55} roughness={0.3} />
+          </RoundedBox>
+          <RoundedBox args={[headSize + 0.05, 0.055, headSize + 0.05]} radius={0.02} position={[0, -headSize * 0.5, 0]}>
+            <meshStandardMaterial color={trimColor} metalness={0.55} roughness={0.3} />
+          </RoundedBox>
 
-          {/* Subtle 3D Pop-Out Traits (skipped on Animated bears) */}
-          {showPopouts && hasHat && (
-            <group position={[0, headSize * 0.52, 0]}>
+          {/* Sculpted Bear Ears + Inner Pads (extra fluffy on Koala joke archetype!) */}
+          {[-1, 1].map((side) => (
+            <group
+              key={side}
+              position={[side * headSize * 0.38, headSize * (isKoala ? 0.44 : 0.57), 0]}
+              scale={[earScale, earScale, 0.72]}
+            >
               <mesh castShadow>
-                <boxGeometry args={[headSize * 0.94, 0.18, headSize * 0.94]} />
-                <meshStandardMaterial color={palette.accent} roughness={0.6} />
+                <sphereGeometry args={[0.23, 16, 16]} />
+                <meshStandardMaterial {...bodyMatProps} />
               </mesh>
-              <mesh position={[0, -0.05, headSize * 0.52]} castShadow>
-                <boxGeometry args={[headSize * 0.72, 0.06, 0.34]} />
-                <meshStandardMaterial color={palette.accent} roughness={0.55} />
+              <mesh position={[0, 0, 0.14]}>
+                <sphereGeometry args={[0.13, 12, 12]} />
+                <meshStandardMaterial color={palette.secondary} roughness={0.85} />
               </mesh>
+            </group>
+          ))}
+
+          {/* 3D Pop-Out Traits (skipped on Animated bears) */}
+          {showPopouts && hasHat && (
+            <group position={[0, headSize * 0.54, 0]}>
+              <RoundedBox args={[headSize * 0.96, 0.22, headSize * 0.96]} radius={0.06} castShadow>
+                <meshStandardMaterial color={palette.accent} roughness={0.45} />
+              </RoundedBox>
+              <RoundedBox args={[headSize * 0.76, 0.065, 0.4]} radius={0.025} position={[0, -0.06, headSize * 0.54]} castShadow>
+                <meshStandardMaterial color={palette.accent} roughness={0.42} />
+              </RoundedBox>
             </group>
           )}
 
           {showPopouts && hasGlasses && (
             <group position={[0, headSize * 0.08, headSize * 0.52]}>
-              <mesh position={[-headSize * 0.2, 0, 0]}>
-                <boxGeometry args={[headSize * 0.32, headSize * 0.18, 0.07]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.1} />
-              </mesh>
-              <mesh position={[headSize * 0.2, 0, 0]}>
-                <boxGeometry args={[headSize * 0.32, headSize * 0.18, 0.07]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.1} />
-              </mesh>
+              <RoundedBox args={[headSize * 0.34, headSize * 0.2, 0.08]} radius={0.03} position={[-headSize * 0.21, 0, 0]}>
+                <meshStandardMaterial color="#0f172a" metalness={0.92} roughness={0.08} />
+              </RoundedBox>
+              <RoundedBox args={[headSize * 0.34, headSize * 0.2, 0.08]} radius={0.03} position={[headSize * 0.21, 0, 0]}>
+                <meshStandardMaterial color="#0f172a" metalness={0.92} roughness={0.08} />
+              </RoundedBox>
               <mesh>
                 <boxGeometry args={[headSize * 0.14, 0.04, 0.06]} />
-                <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.2} />
+                <meshStandardMaterial color="#facc15" metalness={0.92} roughness={0.18} />
               </mesh>
             </group>
           )}
 
           {showPopouts && hasGoatee && (
             <mesh position={[0, -headSize * 0.36, headSize * 0.52]} rotation={[Math.PI, 0, 0]}>
-              <coneGeometry args={[0.14, 0.24, 6]} />
-              <meshStandardMaterial color={palette.primary} roughness={0.9} />
+              <coneGeometry args={[0.15, 0.28, 8]} />
+              <meshStandardMaterial color={palette.primary} roughness={0.85} />
             </mesh>
           )}
         </group>

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Environment, Lightformer, RoundedBox, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
 import { audioEngine } from '../../lib/audio';
 import { BearCharacter } from './BearCharacter';
-import { createPaintedSnowTexture } from './ProceduralTextures';
+import { AuroraCurtains, MountainRing, SkyDome } from './Atmosphere';
+import { createPaintedSnowSet } from './ProceduralTextures';
 
 interface ShardData {
   id: string;
@@ -83,7 +85,7 @@ function ShirleyEnemy({
     const t = state.clock.elapsedTime;
     const px = data.baseX + Math.sin(t * 0.9 + data.baseZ) * 3.5;
     const pz = data.baseZ + Math.cos(t * 0.7 + data.baseX) * 2.5;
-    const bob = 1.0 + Math.abs(Math.sin(t * 4.5)) * 0.45;
+    const bob = 1.05 + Math.abs(Math.sin(t * 4.5)) * 0.45;
     groupRef.current.position.set(px, bob, pz);
     groupRef.current.rotation.y = t * 0.9;
 
@@ -98,17 +100,19 @@ function ShirleyEnemy({
   return (
     <group ref={groupRef} position={[data.baseX, 1, data.baseZ]}>
       <mesh castShadow>
-        <boxGeometry args={[1.45, 1.45, 1.45]} />
-        <meshStandardMaterial map={tex || undefined} color={tex ? '#ffffff' : '#f43f5e'} roughness={0.45} />
+        <boxGeometry args={[1.55, 1.55, 1.55]} />
+        <meshStandardMaterial map={tex || undefined} color={tex ? '#ffffff' : '#f43f5e'} roughness={0.35} />
       </mesh>
-      {/* Silly bouncy horns/halo */}
-      <mesh position={[-0.45, 0.92, 0]} rotation={[0, 0, 0.3]}>
-        <coneGeometry args={[0.18, 0.45, 6]} />
-        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.4} />
+      <RoundedBox args={[1.64, 0.08, 1.64]} radius={0.02} position={[0, 0.78, 0]}>
+        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.55} />
+      </RoundedBox>
+      <mesh position={[-0.48, 1.0, 0]} rotation={[0, 0, 0.3]}>
+        <coneGeometry args={[0.2, 0.52, 6]} />
+        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.6} />
       </mesh>
-      <mesh position={[0.45, 0.92, 0]} rotation={[0, 0, -0.3]}>
-        <coneGeometry args={[0.18, 0.45, 6]} />
-        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.4} />
+      <mesh position={[0.48, 1.0, 0]} rotation={[0, 0, -0.3]}>
+        <coneGeometry args={[0.2, 0.52, 6]} />
+        <meshStandardMaterial color="#fb7185" emissive="#e11d48" emissiveIntensity={0.6} />
       </mesh>
     </group>
   );
@@ -118,11 +122,12 @@ export function PuzzleTundraScene() {
   const { camera } = useThree();
   const keys = useKeyboard();
   const playerGroup = useRef<THREE.Group>(null);
-  const playerPos = useRef(new THREE.Vector3(0, 0, 14));
+  const playerPos = useRef(new THREE.Vector3(0, 0, 12.5));
   const playerVel = useRef(new THREE.Vector3(0, 0, 0));
   const playerYaw = useRef(Math.PI);
   const speedRef = useRef(0);
   const splatterTimer = useRef(0);
+  const portalRef = useRef<THREE.Mesh>(null);
 
   const selectedBear = useGameStore((s) => s.selectedBear);
   const palette = useGameStore((s) => s.palette);
@@ -142,9 +147,8 @@ export function PuzzleTundraScene() {
   const echoProgress = useGameStore((s) => s.echoProgress);
   const pressEchoPillar = useGameStore((s) => s.pressEchoPillar);
 
-  const snowTex = useMemo(() => createPaintedSnowTexture(), []);
+  const snowSet = useMemo(() => createPaintedSnowSet(), []);
 
-  // Build Song Shards across the 3 zones
   const [collectedShardIds, setCollectedShardIds] = useState<string[]>([]);
   const shards = useMemo<ShardData[]>(() => {
     const out: ShardData[] = [];
@@ -164,7 +168,6 @@ export function PuzzleTundraScene() {
     return out;
   }, [zones]);
 
-  // 3 Roaming Shirley Enemies with real OpenSea portraits
   const shirleys = useMemo<ShirleyState[]>(() => {
     const pick = (i: number) => CATALOG.shirleys[i % CATALOG.shirleys.length];
     const s0 = pick(0), s1 = pick(1), s2 = pick(2);
@@ -175,7 +178,6 @@ export function PuzzleTundraScene() {
     ];
   }, []);
 
-  // 3 LMO Ownership Tokens scattered on the tundra (morph width/height!)
   const [collectedLmoIds, setCollectedLmoIds] = useState<string[]>([]);
   const lmoFinds = useMemo<LmoFind[]>(() => {
     const pick = (i: number) => CATALOG.lmoTokens[i % CATALOG.lmoTokens.length];
@@ -186,37 +188,52 @@ export function PuzzleTundraScene() {
     ];
   }, []);
 
-  // Echo Lock Pillars (sequence: 0 -> 2 -> 1)
   const echoPillars = useMemo(
     () => [
-      { idx: 0, x: -5.5, z: -31, color: '#38bdf8', label: 'C' },
-      { idx: 1, x: 0, z: -31, color: '#f59e0b', label: 'E' },
-      { idx: 2, x: 5.5, z: -31, color: '#22c55e', label: 'G' },
+      { idx: 0, x: -5.5, z: -29, color: '#38bdf8', label: 'C' },
+      { idx: 1, x: 0, z: -29, color: '#f59e0b', label: 'E' },
+      { idx: 2, x: 5.5, z: -29, color: '#22c55e', label: 'G' },
     ],
     []
   );
   const pillarCd = useRef(0);
 
-  // Decorative Tundra Pine Trees & Crystals
   const trees = useMemo(() => {
-    const pts: Array<[number, number, number]> = [];
-    for (let i = 0; i < 24; i++) {
-      const ang = (i / 24) * Math.PI * 2;
-      const dist = 34 + (i % 3) * 5;
-      pts.push([Math.cos(ang) * dist, 0, Math.sin(ang) * dist - 6]);
+    const pts: Array<[number, number, number, number]> = [];
+    for (let i = 0; i < 30; i++) {
+      const ang = (i / 30) * Math.PI * 2;
+      const dist = 34 + (i % 4) * 5.2;
+      const scale = 0.85 + (i % 3) * 0.28;
+      pts.push([Math.cos(ang) * dist, 0, Math.sin(ang) * dist - 6, scale]);
     }
     return pts;
   }, []);
 
-  const shardRefs = useRef<Record<string, THREE.Mesh | null>>({});
+  const crystals = useMemo<Array<[number, number, string, number]>>(
+    () => [
+      [-18, 2, '#38bdf8', 1.2],
+      [18, 3, '#a855f7', 1.0],
+      [-22, -16, '#22d3ee', 1.4],
+      [22, -18, '#f59e0b', 1.1],
+      [-10, -24, '#34d399', 0.9],
+      [10, -24, '#38bdf8', 0.95],
+    ],
+    []
+  );
+
+  const shardRefs = useRef<Record<string, THREE.Group | null>>({});
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
+    const t = state.clock.elapsedTime;
     const k = keys.current;
     const isDash = k['ShiftLeft'] || k['ShiftRight'];
     const moveSpeed = (isDash ? 14 : 9.2) / Math.max(0.85, bearWidth * 0.72);
 
-    // Camera-aligned XZ movement so A is always screen-left, D is screen-right
+    if (portalRef.current) {
+      portalRef.current.rotation.z = t * (gateUnlocked ? 1.8 : 0.35);
+    }
+
     const fwd = new THREE.Vector3();
     camera.getWorldDirection(fwd);
     fwd.y = 0;
@@ -243,25 +260,20 @@ export function PuzzleTundraScene() {
       playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, 0, 0.18);
     }
 
-    // Simple jump physics
     if (k['Space'] && playerPos.current.y <= 0.01) {
       playerVel.current.y = 9.5;
       audioEngine.playNote('C5', '16n');
     }
     playerVel.current.y -= 26 * dt;
 
-    playerPos.current.x += playerVel.current.x * dt;
-    playerPos.current.z += playerVel.current.z * dt;
+    playerPos.current.x = Math.max(-34, Math.min(34, playerPos.current.x + playerVel.current.x * dt));
+    playerPos.current.z = Math.max(-36, Math.min(20, playerPos.current.z + playerVel.current.z * dt));
     playerPos.current.y += playerVel.current.y * dt;
 
     if (playerPos.current.y < 0) {
       playerPos.current.y = 0;
       playerVel.current.y = 0;
     }
-
-    // Soft world bounds
-    playerPos.current.x = Math.max(-34, Math.min(34, playerPos.current.x));
-    playerPos.current.z = Math.max(-38, Math.min(24, playerPos.current.z));
 
     const planarSpeed = Math.hypot(playerVel.current.x, playerVel.current.z);
     speedRef.current = planarSpeed;
@@ -271,19 +283,17 @@ export function PuzzleTundraScene() {
       playerGroup.current.rotation.y = playerYaw.current;
     }
 
-    // Paint responsive color-bleeding footprints on the tundra snow!
     splatterTimer.current -= dt;
     if (planarSpeed > 1.8 && splatterTimer.current <= 0 && playerPos.current.y < 0.15) {
       splatterTimer.current = 0.2;
       addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, 0.65 + bearWidth * 0.2);
     }
 
-    // Smooth chase camera
-    const desiredCam = new THREE.Vector3(playerPos.current.x, playerPos.current.y + 8.5, playerPos.current.z + 13.5);
+    // Heroic lower chase angle framing the aurora, mountains & bear!
+    const desiredCam = new THREE.Vector3(playerPos.current.x, playerPos.current.y + 6.8, playerPos.current.z + 12.2);
     camera.position.lerp(desiredCam, 0.08);
-    camera.lookAt(playerPos.current.x, playerPos.current.y + 1.6, playerPos.current.z - 2.0);
+    camera.lookAt(playerPos.current.x, playerPos.current.y + 2.0, playerPos.current.z - 4.0);
 
-    // Check spatial multi-song zones
     let foundZoneId: string | null = null;
     for (const z of zones) {
       const d = Math.hypot(playerPos.current.x - z.position[0], playerPos.current.z - z.position[2]);
@@ -298,30 +308,27 @@ export function PuzzleTundraScene() {
       if (!foundZoneId) audioEngine.stopAll();
     }
 
-    // Check Song Shard pickups
-    const t = state.clock.elapsedTime;
     for (const sh of shards) {
-      const mesh = shardRefs.current[sh.id];
-      if (mesh) {
-        mesh.position.y = 1.25 + Math.sin(t * 3.2 + sh.x) * 0.28;
-        mesh.rotation.y = t * 1.8;
+      const grp = shardRefs.current[sh.id];
+      if (grp) {
+        grp.position.y = 1.35 + Math.sin(t * 3.0 + sh.x) * 0.28;
+        grp.rotation.y = t * 1.6;
       }
       if (!collectedShardIds.includes(sh.id)) {
         const d = Math.hypot(playerPos.current.x - sh.x, playerPos.current.z - sh.z);
-        if (d < 1.85) {
+        if (d < 1.9) {
           setCollectedShardIds((prev) => (prev.includes(sh.id) ? prev : [...prev, sh.id]));
           collectShard(sh.zoneId);
           audioEngine.playShardPickup(sh.noteIndex + collectedShardIds.length);
-          addSplatter(sh.x, sh.z, sh.color, 2.2);
+          addSplatter(sh.x, sh.z, sh.color, 2.3);
         }
       }
     }
 
-    // Check LMO Size-Morph pickups
     for (const lf of lmoFinds) {
       if (!collectedLmoIds.includes(lf.id)) {
         const d = Math.hypot(playerPos.current.x - lf.x, playerPos.current.z - lf.z);
-        if (d < 1.8) {
+        if (d < 1.9) {
           setCollectedLmoIds((prev) => (prev.includes(lf.id) ? prev : [...prev, lf.id]));
           collectLmoPickup(lf.wDelta, lf.hDelta);
           audioEngine.playBounce();
@@ -330,18 +337,17 @@ export function PuzzleTundraScene() {
       }
     }
 
-    // Check Echo Lock pillars
     if (pillarCd.current > 0) pillarCd.current -= dt;
     if (pillarCd.current <= 0 && !gateUnlocked) {
       for (const p of echoPillars) {
         const d = Math.hypot(playerPos.current.x - p.x, playerPos.current.z - p.z);
-        if (d < 2.0) {
+        if (d < 2.1) {
           pillarCd.current = 0.85;
           const result = pressEchoPillar(p.idx);
           if (result === 'unlocked') audioEngine.playGateOpen();
           else if (result === 'hit') audioEngine.playNote(['C5', 'E5', 'G5'][p.idx], '4n');
           else audioEngine.playShirleyBonk();
-          addSplatter(p.x, p.z, p.color, 2.1);
+          addSplatter(p.x, p.z, p.color, 2.2);
           break;
         }
       }
@@ -350,102 +356,143 @@ export function PuzzleTundraScene() {
 
   return (
     <group>
-      {/* Painterly Arctic Twilight Sky & Fog */}
-      <color attach="background" args={['#0d1936']} />
-      <fog attach="fog" args={['#0d1936', 28, 76]} />
+      {/* Arctic Twilight Sky Dome, Flowing Aurora Curtains & Mountains */}
+      <SkyDome topColor="#080d22" midColor="#1e3a8a" horizonColor="#67e8f9" />
+      <fog attach="fog" args={['#1a2e5c', 34, 96]} />
+      <Stars radius={95} depth={32} count={1100} factor={3.4} saturation={0.3} fade speed={0.4} />
+      <AuroraCurtains />
+      <MountainRing radius={70} count={24} baseColor="#1e293b" snowColor="#e0f2fe" minH={16} maxH={34} />
 
-      {/* Lighting */}
-      <ambientLight intensity={0.62} color="#dbeafe" />
-      <directionalLight position={[18, 28, 16]} intensity={1.35} color="#fff7ed" castShadow shadow-mapSize={[1024, 1024]} />
-      <pointLight position={[0, 8, -28]} intensity={2.2} distance={36} color="#38bdf8" />
-      <pointLight position={[13, 5, -4]} intensity={1.4} distance={24} color="#f59e0b" />
-      <pointLight position={[-14, 5, -6]} intensity={1.4} distance={24} color="#38bdf8" />
+      {/* Environment Lightformers for glistening ice & Legacy metallic bears */}
+      <Environment resolution={128} frames={1}>
+        <Lightformer intensity={2.0} color="#67e8f9" position={[0, 18, -28]} scale={[40, 10, 1]} />
+        <Lightformer intensity={1.8} color="#c084fc" position={[-20, 15, -18]} scale={[24, 10, 1]} />
+        <Lightformer intensity={1.3} color="#fff7ed" position={[18, 22, 16]} scale={[20, 12, 1]} />
+      </Environment>
 
-      {/* Aurora Borealis Ribbons */}
-      <mesh position={[0, 22, -48]} rotation={[0.15, 0, 0.08]}>
-        <planeGeometry args={[95, 10]} />
-        <meshBasicMaterial color="#38bdf8" transparent opacity={0.22} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[12, 26, -52]} rotation={[0.12, -0.1, -0.06]}>
-        <planeGeometry args={[85, 8]} />
-        <meshBasicMaterial color="#a855f7" transparent opacity={0.18} side={THREE.DoubleSide} />
-      </mesh>
+      {/* Atmospheric Three-Point Lighting */}
+      <hemisphereLight args={['#bae6fd', '#334155', 0.9]} />
+      <directionalLight
+        position={[20, 28, 18]}
+        intensity={1.65}
+        color="#fef3c7"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={36}
+        shadow-camera-bottom={-36}
+      />
+      <pointLight position={[0, 8, -28]} intensity={3.0} distance={38} color="#38bdf8" />
+      <pointLight position={[13, 4.5, -4]} intensity={2.2} distance={26} color="#f59e0b" />
+      <pointLight position={[-14, 4.5, -6]} intensity={2.2} distance={26} color="#22d3ee" />
 
-      {/* Painted Tundra Ground */}
+      {/* Gentle Snowfall & Magical Musical Sparkles */}
+      <Sparkles count={150} scale={[76, 18, 72]} position={[0, 8, -8]} size={2.8} speed={0.45} color="#f0f9ff" opacity={0.8} />
+
+      {/* Painted Tundra Snowfield with Bump Map */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[120, 120]} />
-        <meshStandardMaterial map={snowTex} roughness={0.82} metalness={0.04} />
+        <planeGeometry args={[170, 170]} />
+        <meshStandardMaterial
+          map={snowSet.map}
+          bumpMap={snowSet.bumpMap}
+          bumpScale={0.14}
+          roughness={0.78}
+          metalness={0.06}
+        />
       </mesh>
 
-      {/* Hibernation Wake-Up Cavern Arch (Start Point) */}
-      <group position={[0, 0, 18]}>
-        <mesh position={[-4.5, 3.2, 0]} castShadow>
-          <dodecahedronGeometry args={[3.4, 0]} />
-          <meshStandardMaterial color="#334155" roughness={0.9} />
+      {/* Glowing Hibernation Path Stones leading out from the cavern */}
+      {Array.from({ length: 6 }).map((_, i) => (
+        <mesh key={i} position={[Math.sin(i * 0.6) * 1.1, 0.04, 15 - i * 4.2]} rotation={[-Math.PI / 2, 0, i * 0.2]}>
+          <circleGeometry args={[1.25 - (i % 2) * 0.2, 7]} />
+          <meshStandardMaterial color="#bae6fd" emissive="#38bdf8" emissiveIntensity={0.22} roughness={0.6} />
         </mesh>
-        <mesh position={[4.5, 3.2, 0]} castShadow>
-          <dodecahedronGeometry args={[3.4, 0]} />
-          <meshStandardMaterial color="#334155" roughness={0.9} />
+      ))}
+
+      {/* Sculpted Frost Cavern Awakening Arch behind the player */}
+      <group position={[0, 0, 21]}>
+        <mesh position={[-5.2, 3.6, 0]} castShadow>
+          <dodecahedronGeometry args={[3.8, 0]} />
+          <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <mesh position={[0, 5.8, -0.6]} castShadow>
-          <boxGeometry args={[11, 2.2, 4.2]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.92} />
+        <mesh position={[5.2, 3.6, 0]} castShadow>
+          <dodecahedronGeometry args={[3.8, 0]} />
+          <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <pointLight position={[0, 3, -1]} intensity={1.8} distance={14} color="#fde68a" />
+        <mesh position={[0, 6.4, -0.5]} castShadow>
+          <dodecahedronGeometry args={[3.9, 0]} />
+          <meshStandardMaterial color="#475569" roughness={0.85} flatShading />
+        </mesh>
+        {/* Warm welcoming cavern braziers */}
+        <mesh position={[-2.9, 1.3, -2.1]}>
+          <octahedronGeometry args={[0.45, 0]} />
+          <meshStandardMaterial color="#fde68a" emissive="#f59e0b" emissiveIntensity={1.6} />
+        </mesh>
+        <mesh position={[2.9, 1.3, -2.1]}>
+          <octahedronGeometry args={[0.45, 0]} />
+          <meshStandardMaterial color="#fde68a" emissive="#f59e0b" emissiveIntensity={1.6} />
+        </mesh>
+        <pointLight position={[0, 3.2, -2]} intensity={2.4} distance={16} color="#fde68a" />
       </group>
 
       {/* Reactive Color-Bleeding Footprints / Splashes */}
       {splatters.map((sp) => (
-        <mesh key={sp.id} position={[sp.x, 0.03, sp.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[sp.radius, 14]} />
-          <meshBasicMaterial color={sp.color} transparent opacity={0.34} depthWrite={false} />
+        <mesh key={sp.id} position={[sp.x, 0.035, sp.z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[sp.radius, 18]} />
+          <meshBasicMaterial color={sp.color} transparent opacity={0.36} depthWrite={false} />
         </mesh>
       ))}
 
       {/* Spatial Multi-Song Zone Rings */}
       {zones.map((z) => (
-        <group key={z.id} position={[z.position[0], 0.04, z.position[2]]}>
+        <group key={z.id} position={[z.position[0], 0.05, z.position[2]]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[z.radius - 0.35, z.radius, 48]} />
-            <meshBasicMaterial color={z.color} transparent opacity={activeZoneId === z.id ? 0.65 : 0.25} side={THREE.DoubleSide} />
+            <ringGeometry args={[z.radius - 0.42, z.radius, 56]} />
+            <meshBasicMaterial color={z.color} transparent opacity={activeZoneId === z.id ? 0.78 : 0.34} side={THREE.DoubleSide} />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[z.radius, 40]} />
-            <meshBasicMaterial color={z.color} transparent opacity={activeZoneId === z.id ? 0.1 : 0.04} depthWrite={false} />
+            <circleGeometry args={[z.radius, 48]} />
+            <meshBasicMaterial color={z.color} transparent opacity={activeZoneId === z.id ? 0.14 : 0.05} depthWrite={false} />
           </mesh>
         </group>
       ))}
 
-      {/* Floating Collectible Song Shards */}
+      {/* Collectible Song Shards with orbiting rings */}
       {shards.map((sh) => {
         if (collectedShardIds.includes(sh.id)) return null;
         return (
-          <mesh
+          <group
             key={sh.id}
             ref={(el) => {
               shardRefs.current[sh.id] = el;
             }}
-            position={[sh.x, 1.3, sh.z]}
-            castShadow
+            position={[sh.x, 1.35, sh.z]}
           >
-            <octahedronGeometry args={[0.68, 0]} />
-            <meshStandardMaterial color={sh.color} emissive={sh.color} emissiveIntensity={0.65} roughness={0.18} metalness={0.35} />
-          </mesh>
+            <mesh castShadow>
+              <octahedronGeometry args={[0.68, 0]} />
+              <meshStandardMaterial color={sh.color} emissive={sh.color} emissiveIntensity={0.85} roughness={0.14} metalness={0.4} />
+            </mesh>
+            <mesh rotation={[Math.PI / 2.4, 0, 0]}>
+              <torusGeometry args={[0.92, 0.05, 8, 24]} />
+              <meshBasicMaterial color="#ffffff" transparent opacity={0.65} />
+            </mesh>
+          </group>
         );
       })}
 
-      {/* LMO Company Ownership Finds (Size-Morph Pickups) */}
+      {/* LMO Company Ownership Finds */}
       {lmoFinds.map((lf) => {
         if (collectedLmoIds.includes(lf.id)) return null;
         return (
-          <group key={lf.id} position={[lf.x, 1.2, lf.z]}>
+          <group key={lf.id} position={[lf.x, 1.25, lf.z]}>
             <mesh castShadow>
-              <dodecahedronGeometry args={[0.72, 0]} />
-              <meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.55} metalness={0.85} roughness={0.18} />
+              <dodecahedronGeometry args={[0.74, 0]} />
+              <meshStandardMaterial color="#fbbf24" emissive="#d97706" emissiveIntensity={0.65} metalness={0.92} roughness={0.14} />
             </mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.12, 0]}>
-              <ringGeometry args={[0.85, 1.15, 24]} />
-              <meshBasicMaterial color="#facc15" transparent opacity={0.55} side={THREE.DoubleSide} />
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.16, 0]}>
+              <ringGeometry args={[0.88, 1.22, 28]} />
+              <meshBasicMaterial color="#fde047" transparent opacity={0.7} side={THREE.DoubleSide} />
             </mesh>
           </group>
         );
@@ -471,68 +518,99 @@ export function PuzzleTundraScene() {
         const lit = gateUnlocked || echoProgress > orderIdx;
         return (
           <group key={p.idx} position={[p.x, 0, p.z]}>
-            <mesh position={[0, 1.8, 0]} castShadow>
-              <boxGeometry args={[1.3, 3.6, 1.3]} />
+            <mesh position={[0, 0.25, 0]} receiveShadow>
+              <cylinderGeometry args={[1.25, 1.4, 0.5, 6]} />
+              <meshStandardMaterial color="#334155" roughness={0.75} />
+            </mesh>
+            <RoundedBox args={[1.28, 3.6, 1.28]} radius={0.18} position={[0, 2.0, 0]} castShadow>
               <meshStandardMaterial
                 color={lit ? p.color : '#334155'}
                 emissive={p.color}
-                emissiveIntensity={lit ? 0.85 : 0.22}
-                roughness={0.35}
+                emissiveIntensity={lit ? 1.1 : 0.28}
+                roughness={0.3}
               />
+            </RoundedBox>
+            <mesh position={[0, 4.45, 0]}>
+              <octahedronGeometry args={[0.56, 0]} />
+              <meshStandardMaterial color={p.color} emissive={p.color} emissiveIntensity={lit ? 1.4 : 0.45} />
             </mesh>
-            <mesh position={[0, 4.1, 0]}>
-              <octahedronGeometry args={[0.5, 0]} />
-              <meshStandardMaterial color={p.color} emissive={p.color} emissiveIntensity={lit ? 1.1 : 0.35} />
+            <mesh position={[0, 4.45, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[0.92, 0.06, 8, 24]} />
+              <meshBasicMaterial color={p.color} transparent opacity={lit ? 0.9 : 0.4} />
             </mesh>
           </group>
         );
       })}
 
-      {/* Next-Level Aurora Portal Gate */}
-      <group position={[0, 0, -36]}>
-        <mesh position={[-3.2, 3.2, 0]} castShadow>
-          <boxGeometry args={[1.2, 6.4, 1.2]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.5} />
-        </mesh>
-        <mesh position={[3.2, 3.2, 0]} castShadow>
-          <boxGeometry args={[1.2, 6.4, 1.2]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 6.4, 0]} castShadow>
-          <boxGeometry args={[7.8, 1.2, 1.4]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 3.0, 0]}>
-          <planeGeometry args={[5.2, 5.6]} />
+      {/* Next-Level Aurora Portal Arch */}
+      <group position={[0, 0, -35]}>
+        <RoundedBox args={[1.4, 6.8, 1.4]} radius={0.2} position={[-3.5, 3.4, 0]} castShadow>
+          <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.35} />
+        </RoundedBox>
+        <RoundedBox args={[1.4, 6.8, 1.4]} radius={0.2} position={[3.5, 3.4, 0]} castShadow>
+          <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.35} />
+        </RoundedBox>
+        <RoundedBox args={[8.8, 1.35, 1.6]} radius={0.22} position={[0, 6.8, 0]} castShadow>
+          <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.4} />
+        </RoundedBox>
+        <mesh ref={portalRef} position={[0, 3.3, 0]}>
+          <ringGeometry args={[1.2, 2.65, 24]} />
           <meshBasicMaterial
-            color={gateUnlocked ? '#38bdf8' : '#475569'}
+            color={gateUnlocked ? '#22d3ee' : '#64748b'}
             transparent
-            opacity={gateUnlocked ? 0.52 : 0.22}
+            opacity={gateUnlocked ? 0.72 : 0.28}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+        <mesh position={[0, 3.3, 0]}>
+          <circleGeometry args={[2.5, 32]} />
+          <meshBasicMaterial
+            color={gateUnlocked ? '#a855f7' : '#334155'}
+            transparent
+            opacity={gateUnlocked ? 0.45 : 0.2}
             side={THREE.DoubleSide}
           />
         </mesh>
       </group>
 
-      {/* Painted Tundra Perimeter Trees */}
-      {trees.map(([x, y, z], i) => (
-        <group key={i} position={[x, y, z]}>
-          <mesh position={[0, 1.1, 0]} castShadow>
-            <cylinderGeometry args={[0.25, 0.35, 2.2, 7]} />
-            <meshStandardMaterial color="#78350f" roughness={0.9} />
+      {/* Glowing Tundra Crystal Clusters */}
+      {crystals.map(([cx, cz, col, sc], i) => (
+        <group key={i} position={[cx, 0, cz]} scale={[sc, sc, sc]}>
+          <mesh position={[0, 1.1, 0]} rotation={[0.1, 0.3, 0.14]} castShadow>
+            <coneGeometry args={[0.65, 2.5, 6]} />
+            <meshStandardMaterial color={col} emissive={col} emissiveIntensity={0.6} roughness={0.14} metalness={0.3} />
           </mesh>
-          <mesh position={[0, 3.2, 0]} castShadow>
-            <coneGeometry args={[1.9, 3.4, 7]} />
-            <meshStandardMaterial color={i % 2 === 0 ? '#0f766e' : '#115e59'} roughness={0.85} />
+          <mesh position={[0.65, 0.7, 0.2]} rotation={[0, 0, -0.35]} castShadow>
+            <coneGeometry args={[0.42, 1.6, 6]} />
+            <meshStandardMaterial color={col} emissive={col} emissiveIntensity={0.5} roughness={0.16} />
           </mesh>
-          <mesh position={[0, 4.9, 0]} castShadow>
-            <coneGeometry args={[1.25, 2.4, 7]} />
-            <meshStandardMaterial color="#e0f2fe" roughness={0.8} />
+        </group>
+      ))}
+
+      {/* Multi-Tier Snow-Laden Tundra Pines */}
+      {trees.map(([x, y, z, s], i) => (
+        <group key={i} position={[x, y, z]} scale={[s, s, s]}>
+          <mesh position={[0, 1.2, 0]} castShadow>
+            <cylinderGeometry args={[0.26, 0.38, 2.4, 8]} />
+            <meshStandardMaterial color="#78350f" roughness={0.92} />
+          </mesh>
+          <mesh position={[0, 2.8, 0]} castShadow>
+            <coneGeometry args={[2.2, 2.8, 8]} />
+            <meshStandardMaterial color={i % 2 === 0 ? '#0f766e' : '#115e59'} roughness={0.85} flatShading />
+          </mesh>
+          <mesh position={[0, 4.3, 0]} castShadow>
+            <coneGeometry args={[1.65, 2.5, 8]} />
+            <meshStandardMaterial color="#0d9488" roughness={0.82} flatShading />
+          </mesh>
+          <mesh position={[0, 5.55, 0]} castShadow>
+            <coneGeometry args={[1.1, 2.0, 8]} />
+            <meshStandardMaterial color="#e0f2fe" roughness={0.76} flatShading />
           </mesh>
         </group>
       ))}
 
       {/* Playable Bear */}
-      <group ref={playerGroup} position={[0, 0, 14]}>
+      <group ref={playerGroup} position={[0, 0, 12.5]}>
         <BearCharacter
           imageUrl={selectedBear.imageUrl}
           palette={palette}
