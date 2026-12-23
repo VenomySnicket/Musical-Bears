@@ -245,9 +245,9 @@ export function BearCharacter({
   const isVillain = archetype === 'villain';
   const earScale = isKoala ? 1.65 : 1;
   const torsoW = 0.78 * width;
-  const torsoH = 0.78 * height;
+  const torsoH = 1.56 * height;
   const torsoD = 0.62 * Math.min(1.32, width);
-  // Head is ~3x the body so the full 4-sided bear artwork is bold and unmistakable
+  // Head stays bold and unmistakable so the full 4-sided bear artwork is clearly readable
   const headSize = 2.34 * ((width * 0.44 + height * 0.56) * 0.96);
   const earRadius = Math.max(0.24, headSize * 0.16);
   const trimColor = materialMode === 'gold' ? '#fde047' : materialMode === 'silver' ? '#e2e8f0' : palette.accent;
@@ -329,10 +329,10 @@ export function BearCharacter({
             <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.35} />
           </RoundedBox>
           {/* Backrest with team accent stripe */}
-          <RoundedBox args={[1.08 * width, 0.82, 0.12]} radius={0.05} position={[0, 1.18, -0.46]} castShadow>
+          <RoundedBox args={[1.08 * width, 1.12, 0.12]} radius={0.05} position={[0, 1.32, -0.46]} castShadow>
             <meshStandardMaterial color={palette.accent} roughness={0.42} metalness={0.25} />
           </RoundedBox>
-          <RoundedBox args={[0.92 * width, 0.16, 0.14]} radius={0.02} position={[0, 1.38, -0.46]}>
+          <RoundedBox args={[0.92 * width, 0.16, 0.14]} radius={0.02} position={[0, 1.62, -0.46]}>
             <meshStandardMaterial color="#f8fafc" roughness={0.5} />
           </RoundedBox>
           {renderWheel(-1, leftWheelRef)}
@@ -416,20 +416,20 @@ export function BearCharacter({
         )}
 
         {/* Rounded Sculpted Arms + Paws */}
-        <group ref={leftArmRef} position={[-torsoW * 0.5 - 0.16, 0.56 + torsoH * 0.8, 0]}>
-          <RoundedBox args={[0.3, 0.64 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.28 * height, 0]} castShadow>
+        <group ref={leftArmRef} position={[-torsoW * 0.5 - 0.16, 0.56 + torsoH * 0.84, 0]}>
+          <RoundedBox args={[0.3, 0.92 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.42 * height, 0]} castShadow>
             <meshStandardMaterial {...bodyMatProps} />
           </RoundedBox>
-          <mesh position={[0, -0.58 * height, 0.03]} castShadow>
+          <mesh position={[0, -0.86 * height, 0.03]} castShadow>
             <sphereGeometry args={[0.145, 12, 12]} />
             <meshStandardMaterial color={palette.secondary} roughness={0.78} />
           </mesh>
         </group>
-        <group ref={rightArmRef} position={[torsoW * 0.5 + 0.16, 0.56 + torsoH * 0.8, 0]}>
-          <RoundedBox args={[0.3, 0.64 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.28 * height, 0]} castShadow>
+        <group ref={rightArmRef} position={[torsoW * 0.5 + 0.16, 0.56 + torsoH * 0.84, 0]}>
+          <RoundedBox args={[0.3, 0.92 * height, 0.3]} radius={0.12} smoothness={3} position={[0, -0.42 * height, 0]} castShadow>
             <meshStandardMaterial {...bodyMatProps} />
           </RoundedBox>
-          <mesh position={[0, -0.58 * height, 0.03]} castShadow>
+          <mesh position={[0, -0.86 * height, 0.03]} castShadow>
             <sphereGeometry args={[0.145, 12, 12]} />
             <meshStandardMaterial color={palette.secondary} roughness={0.78} />
           </mesh>
