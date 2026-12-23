@@ -1,0 +1,3621 @@
+{
+  "fetchedAt": "2026-12-23T08:48:10.713Z",
+  "contracts": {
+    "legacyShared": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+    "tranquilGarden": "0xA05444c821D00B710fbB1B81aE938b02D36266B7",
+    "shirley": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+    "lmoOwnership": "0xD3a3405D89f0D8e0521147cF0d5bD64329757336"
+  },
+  "slugs": {
+    "xygenBears": "lmo-cryptobears",
+    "gardenBears": "-lmo-cryptobears",
+    "shirley": "shirley-",
+    "lmoOwnership": "-letmeout-productions-ownership"
+  },
+  "bears": [
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250624083215777793",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250624083215777793",
+      "collection": "lmo-cryptobears",
+      "name": "#42 • Offset Rhombus Meaning of Life Bear",
+      "fullName": "Let Me Out! CryptoBear #42 • Offset Rhombus Meaning of Life Bear",
+      "num": 42,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/0b2cb8656461b1d0cf7fc62f76fca6/150b2cb8656461b1d0cf7fc62f76fca6.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/0b2cb8656461b1d0cf7fc62f76fca6/150b2cb8656461b1d0cf7fc62f76fca6.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Offset Rhombus Meaning of Life Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Trippy"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "3"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250624083215777793"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250622983704150017",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250622983704150017",
+      "collection": "lmo-cryptobears",
+      "name": "#41 • Gnarly Carly Bear",
+      "fullName": "Let Me Out! CryptoBear #41 • Gnarly Carly Bear",
+      "num": 41,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/4a6d067210f3ee65f22eab850791eb/df4a6d067210f3ee65f22eab850791eb.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/4a6d067210f3ee65f22eab850791eb/df4a6d067210f3ee65f22eab850791eb.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Gnarly Carly Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Glowing"
+        },
+        {
+          "type": "Trait",
+          "value": "Celebrity Family"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "4"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250622983704150017"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250621884192522241",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250621884192522241",
+      "collection": "lmo-cryptobears",
+      "name": "#40 • Bummer Glum Bear",
+      "fullName": "Let Me Out! CryptoBear #40 • Bummer Glum Bear",
+      "num": 40,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/2aab9180a9e8155bcf359f19ff2e34/0b2aab9180a9e8155bcf359f19ff2e34.gif",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/2aab9180a9e8155bcf359f19ff2e34/0b2aab9180a9e8155bcf359f19ff2e34.gif",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Bummer Glum Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Animated"
+        },
+        {
+          "type": "Trait",
+          "value": "Melancholy Family"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "40"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": true,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250621884192522241"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250615287122755585",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250615287122755585",
+      "collection": "lmo-cryptobears",
+      "name": "#39 • Haunted Soap Bear",
+      "fullName": "Let Me Out! CryptoBear #39 • Haunted Soap Bear",
+      "num": 39,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/377a4c2439705b2138855a0996ec2a/dc377a4c2439705b2138855a0996ec2a.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/377a4c2439705b2138855a0996ec2a/dc377a4c2439705b2138855a0996ec2a.jpeg",
+      "traits": [
+        {
+          "type": "BEAR",
+          "value": "BEAR"
+        },
+        {
+          "type": "Name",
+          "value": "Haunted Soup Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Wise"
+        },
+        {
+          "type": "Trait",
+          "value": "Clean Family"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "39"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250615287122755585"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250610889076244481",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250610889076244481",
+      "collection": "lmo-cryptobears",
+      "name": "#38 • Pierre Bear",
+      "fullName": "Let Me Out! CryptoBear #38 • Pierre Bear",
+      "num": 38,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/9062077a3b57c95d74869307a1431d/f19062077a3b57c95d74869307a1431d.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/9062077a3b57c95d74869307a1431d/f19062077a3b57c95d74869307a1431d.jpeg",
+      "traits": [
+        {
+          "type": "BEAR",
+          "value": "BEAR"
+        },
+        {
+          "type": "Name",
+          "value": "Pierre Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Royal Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Middle Split"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "38"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250610889076244481"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250609789564616705",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250609789564616705",
+      "collection": "lmo-cryptobears",
+      "name": "#37 • Guppy Yuppy Bear",
+      "fullName": "Let Me Out! CryptoBear #37 • Guppy Yuppy Bear",
+      "num": 37,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/ce2765628999b68e771b646ac0790f/1ece2765628999b68e771b646ac0790f.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/ce2765628999b68e771b646ac0790f/1ece2765628999b68e771b646ac0790f.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Fish"
+        },
+        {
+          "type": "Name",
+          "value": "Guppy Yuppy Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Fish Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Underwater"
+        },
+        {
+          "type": "Animal",
+          "value": "Fish"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "37"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250609789564616705"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250569107634388993",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250569107634388993",
+      "collection": "lmo-cryptobears",
+      "name": "#36 • Arcane Vi Bear",
+      "fullName": "Let Me Out! CryptoBear #36 • Arcane Vi Bear",
+      "num": 36,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/f347fcc2025f156f282958c40365c2/08f347fcc2025f156f282958c40365c2.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/f347fcc2025f156f282958c40365c2/08f347fcc2025f156f282958c40365c2.jpeg",
+      "traits": [
+        {
+          "type": "BEAR",
+          "value": "BEAR"
+        },
+        {
+          "type": "Name",
+          "value": "Arcane Vi Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Arcane Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Physical"
+        },
+        {
+          "type": "Trait",
+          "value": "Sister"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "36"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250569107634388993"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250165586866995201",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250165586866995201",
+      "collection": "lmo-cryptobears",
+      "name": "#35 • Shady Goatee Bear",
+      "fullName": "Let Me Out! CryptoBear #35 • Shady Goatee Bear",
+      "num": 35,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/f7d09a66103903f346a73c59bde7fa/acf7d09a66103903f346a73c59bde7fa.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/f7d09a66103903f346a73c59bde7fa/acf7d09a66103903f346a73c59bde7fa.jpeg",
+      "traits": [
+        {
+          "type": "BEAR",
+          "value": "BEAR"
+        },
+        {
+          "type": "Name",
+          "value": "Shady Goatee Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Intense Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Lit"
+        },
+        {
+          "type": "Trait",
+          "value": "Glasses"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "35"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": true,
+      "hasGoatee": true,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250165586866995201"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250164487355367425",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250164487355367425",
+      "collection": "lmo-cryptobears",
+      "name": "#34 • VINTAGEMOZART Bear",
+      "fullName": "Let Me Out! CryptoBear #34 • VINTAGEMOZART Bear",
+      "num": 34,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/75dc1a5fa6cf5b8c1cc1fa13afb2b3/e475dc1a5fa6cf5b8c1cc1fa13afb2b3.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/75dc1a5fa6cf5b8c1cc1fa13afb2b3/e475dc1a5fa6cf5b8c1cc1fa13afb2b3.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "VINTAGEMOZART Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Gilded"
+        },
+        {
+          "type": "Trait",
+          "value": "Royal Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Homage Family"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "34"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250164487355367425"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250161188820484097",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250161188820484097",
+      "collection": "lmo-cryptobears",
+      "name": "#33 • Filly Goat Bear",
+      "fullName": "Let Me Out! CryptoBear #33 • Filly Goat Bear",
+      "num": 33,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/c6a98965dc5d25b37940c9eb0d54d0/cac6a98965dc5d25b37940c9eb0d54d0.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/c6a98965dc5d25b37940c9eb0d54d0/cac6a98965dc5d25b37940c9eb0d54d0.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Filly Goat Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Spirit Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Goated"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "33"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250161188820484097"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250160089308856321",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250160089308856321",
+      "collection": "lmo-cryptobears",
+      "name": "#32 • Montana Bear",
+      "fullName": "Let Me Out! CryptoBear #32 • Montana Bear",
+      "num": 32,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/90bfec03d711c8f6c1551be95944a0/7490bfec03d711c8f6c1551be95944a0.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/90bfec03d711c8f6c1551be95944a0/7490bfec03d711c8f6c1551be95944a0.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Montana Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Goated"
+        },
+        {
+          "type": "Trait",
+          "value": "Adventure Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "32"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250160089308856321"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250158989797228545",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250158989797228545",
+      "collection": "lmo-cryptobears",
+      "name": "#31 • Hidwell, the Invisible Bear",
+      "fullName": "Let Me Out! CryptoBear #31 • Hidwell, the Invisible Bear",
+      "num": 31,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/cd7324b99e8fdf74e4beb94295579f/15cd7324b99e8fdf74e4beb94295579f.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/cd7324b99e8fdf74e4beb94295579f/15cd7324b99e8fdf74e4beb94295579f.jpeg",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Hidwell, the Invisible Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Spirit Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Invisible"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "31"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250158989797228545"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250157890285600769",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250157890285600769",
+      "collection": "lmo-cryptobears",
+      "name": "#30 • Conglomerate Bear",
+      "fullName": "Let Me Out! CryptoBear #30 • Conglomerate Bear",
+      "num": 30,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/07e2808628bf97132cb70e6098be76/7307e2808628bf97132cb70e6098be76.gif",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/07e2808628bf97132cb70e6098be76/7307e2808628bf97132cb70e6098be76.gif",
+      "traits": [
+        {
+          "type": "Name",
+          "value": "Conglomerate Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Animated"
+        },
+        {
+          "type": "Trait",
+          "value": "Royal Family"
+        },
+        {
+          "type": "ANIMAL",
+          "value": "BEAR"
+        },
+        {
+          "type": "CRYPTO",
+          "value": "BEAR"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "30"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": true,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250157890285600769"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250156790773972993",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250156790773972993",
+      "collection": "lmo-cryptobears",
+      "name": "#29 • Curtains, A Real Bear",
+      "fullName": "Let Me Out! CryptoBear #29 • Curtains, A Real Bear",
+      "num": 29,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/27f09a8e19faa2e37e668ae0f23b84/2d27f09a8e19faa2e37e668ae0f23b84.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/27f09a8e19faa2e37e668ae0f23b84/2d27f09a8e19faa2e37e668ae0f23b84.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Curtains, A Real Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Swamp Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Real Bear"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "29"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250156790773972993"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250133701029789697",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250133701029789697",
+      "collection": "lmo-cryptobears",
+      "name": "#28 • Party Marty Bear",
+      "fullName": "Let Me Out! CryptoBear #28 • Party Marty Bear",
+      "num": 28,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/000e1ccd4f89c35744cc75c086efad/44000e1ccd4f89c35744cc75c086efad.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/000e1ccd4f89c35744cc75c086efad/44000e1ccd4f89c35744cc75c086efad.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Party Marty Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Spirit Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Lit"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears3",
+          "value": "28"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250133701029789697"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250132601518161921",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250132601518161921",
+      "collection": "lmo-cryptobears",
+      "name": "#27 • Bear, the Ripper",
+      "fullName": "Let Me Out! CryptoBear #27 • Bear, the Ripper",
+      "num": 27,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/244a28cfbb40490c781a4aad9969b6/66244a28cfbb40490c781a4aad9969b6.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/244a28cfbb40490c781a4aad9969b6/66244a28cfbb40490c781a4aad9969b6.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Bear, the Ripper"
+        },
+        {
+          "type": "Trait",
+          "value": "Paper"
+        },
+        {
+          "type": "Trait",
+          "value": "Crime Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Monochrome Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "27"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250132601518161921"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250060033750728705",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250060033750728705",
+      "collection": "lmo-cryptobears",
+      "name": "#26 • Fuzzy Wuzzy Bear",
+      "fullName": "Let Me Out! CryptoBear #26 • Fuzzy Wuzzy Bear",
+      "num": 26,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/59622f276e5f60f410a6fe7bd35d7b/f159622f276e5f60f410a6fe7bd35d7b.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/59622f276e5f60f410a6fe7bd35d7b/f159622f276e5f60f410a6fe7bd35d7b.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Fuzzy Wuzzy Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Crime Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Real Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Real Eyes"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "26"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250060033750728705"
+    },
+    {
+      "id": "0x495f947276749ce646f68ac8c248420045cb7b5e:88207903319044114138828574668233581092866410897349003518169250058934239100929",
+      "contract": "0x495f947276749ce646f68ac8c248420045cb7b5e",
+      "identifier": "88207903319044114138828574668233581092866410897349003518169250058934239100929",
+      "collection": "lmo-cryptobears",
+      "name": "#25 • Capitalist Bear",
+      "fullName": "Let Me Out! CryptoBear #25 • Capitalist Bear",
+      "num": 25,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/2ddd3b620abb973129e814d5f5a21b/3f2ddd3b620abb973129e814d5f5a21b.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/2ddd3b620abb973129e814d5f5a21b/3f2ddd3b620abb973129e814d5f5a21b.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Capitalist Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Cash Money"
+        },
+        {
+          "type": "Trait",
+          "value": "Coin Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Available",
+          "value": "1"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Let Me Out! CryptoBears",
+          "value": "25"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": true,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/88207903319044114138828574668233581092866410897349003518169250058934239100929"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:88",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "88",
+      "collection": "-lmo-cryptobears",
+      "name": "Let Me Out! CryptoBear #130 • Stiggemup, the Southpaw Outlaw",
+      "fullName": " Let Me Out! CryptoBear #130 • Stiggemup, the Southpaw Outlaw",
+      "num": 130,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/087962d0027c5313219a4532030bfd/61087962d0027c5313219a4532030bfd.gif",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/087962d0027c5313219a4532030bfd/61087962d0027c5313219a4532030bfd.gif",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Stiggemup, the Southpaw Outlaw"
+        },
+        {
+          "type": "Trait",
+          "value": "Animated"
+        },
+        {
+          "type": "Trait",
+          "value": "Weaponized"
+        },
+        {
+          "type": "Trait",
+          "value": "Crime Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Legend"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": true,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/88"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:87",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "87",
+      "collection": "-lmo-cryptobears",
+      "name": "Let Me Out! CryptoBear #129 • Very Berry Bear",
+      "fullName": " Let Me Out! CryptoBear #129 • Very Berry Bear",
+      "num": 129,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/0fb22349f647ec2c3c91c3cd344c91/a40fb22349f647ec2c3c91c3cd344c91.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/0fb22349f647ec2c3c91c3cd344c91/a40fb22349f647ec2c3c91c3cd344c91.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Fruit"
+        },
+        {
+          "type": "Name",
+          "value": "Very Berry Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Tangy"
+        },
+        {
+          "type": "Trait",
+          "value": "Sugarcraft"
+        },
+        {
+          "type": "Trait",
+          "value": "Fruit Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Fruit"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/87"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:86",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "86",
+      "collection": "-lmo-cryptobears",
+      "name": "Let Me Out! CryptoBear #128 • The Bearston Potato",
+      "fullName": " Let Me Out! CryptoBear #128 • The Bearston Potato",
+      "num": 128,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/898ae3b83f837fef7d967d76fc335b/41898ae3b83f837fef7d967d76fc335b.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/898ae3b83f837fef7d967d76fc335b/41898ae3b83f837fef7d967d76fc335b.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "The Bearston Potato"
+        },
+        {
+          "type": "Trait",
+          "value": "Dirt"
+        },
+        {
+          "type": "Trait",
+          "value": "Starchy"
+        },
+        {
+          "type": "Trait",
+          "value": "Nightshade Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Potato"
+        },
+        {
+          "type": "Crypto",
+          "value": "Potato"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/86"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:85",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "85",
+      "collection": "-lmo-cryptobears",
+      "name": "#127 • Darth Bear",
+      "fullName": "Let Me Out! CryptoBear #127 • Darth Bear",
+      "num": 127,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2fbf0daf0b6bf75a75d465de436854/472fbf0daf0b6bf75a75d465de436854.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2fbf0daf0b6bf75a75d465de436854/472fbf0daf0b6bf75a75d465de436854.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Sith"
+        },
+        {
+          "type": "Name",
+          "value": "Darth Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Dark Force"
+        },
+        {
+          "type": "Trait",
+          "value": "Fallen"
+        },
+        {
+          "type": "Trait",
+          "value": "Lonely Planet"
+        },
+        {
+          "type": "Trait",
+          "value": "Cinematic Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/85"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:83",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "83",
+      "collection": "-lmo-cryptobears",
+      "name": "#126 • Anything Goes, Anything Is Bear",
+      "fullName": "Let Me Out! CryptoBear #126 • Anything Goes, Anything Is Bear",
+      "num": 126,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2d906d6221a19bbf2ccbcea95a1e13/232d906d6221a19bbf2ccbcea95a1e13.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2d906d6221a19bbf2ccbcea95a1e13/232d906d6221a19bbf2ccbcea95a1e13.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Flower"
+        },
+        {
+          "type": "Name",
+          "value": "Anything Goes, Anything Is Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Hand-Drawn"
+        },
+        {
+          "type": "Trait",
+          "value": "Fedbearal Pawvernment"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Trait",
+          "value": "Joy Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Flora"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#27 • Bear, the Ripper"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "Erin Summer"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/83"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:82",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "82",
+      "collection": "-lmo-cryptobears",
+      "name": "#125 • Words-per-Minute Bear",
+      "fullName": "Let Me Out! CryptoBear #125 • Words-per-Minute Bear",
+      "num": 125,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2ed26a907a72cb01f0c694a1749e0c/b92ed26a907a72cb01f0c694a1749e0c.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/2ed26a907a72cb01f0c694a1749e0c/b92ed26a907a72cb01f0c694a1749e0c.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Words-per-Minute Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Van Gogh"
+        },
+        {
+          "type": "Trait",
+          "value": "Glowing"
+        },
+        {
+          "type": "Trait",
+          "value": "Swamp Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/82"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:81",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "81",
+      "collection": "-lmo-cryptobears",
+      "name": "#124 • Keep Me In Bear",
+      "fullName": "Let Me Out! CryptoBear #124 • Keep Me In Bear",
+      "num": 124,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/0239ff37d9e335605f785554a1fd15/3d0239ff37d9e335605f785554a1fd15.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/0239ff37d9e335605f785554a1fd15/3d0239ff37d9e335605f785554a1fd15.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Keep Me In Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Stuck"
+        },
+        {
+          "type": "Trait",
+          "value": "Xygen"
+        },
+        {
+          "type": "Trait",
+          "value": "Anxious Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/81"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:80",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "80",
+      "collection": "-lmo-cryptobears",
+      "name": "#123 • Count Simple, Polski Niedźwiedź",
+      "fullName": "Let Me Out! CryptoBear #123 • Count Simple, Polski Niedźwiedź",
+      "num": 123,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/c87507fe214d632d4a25ff08842c54/1ec87507fe214d632d4a25ff08842c54.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/c87507fe214d632d4a25ff08842c54/1ec87507fe214d632d4a25ff08842c54.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Count Simple, Polski Niedźwiedź"
+        },
+        {
+          "type": "Trait",
+          "value": "Number Warrior"
+        },
+        {
+          "type": "Trait",
+          "value": "Patriot"
+        },
+        {
+          "type": "Trait",
+          "value": "National Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/80"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:79",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "79",
+      "collection": "-lmo-cryptobears",
+      "name": "#122 • Twinkle, Twinkle, Little Bear",
+      "fullName": "Let Me Out! CryptoBear #122 • Twinkle, Twinkle, Little Bear",
+      "num": 122,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/02830dc5e6787abcacea8ec182fa1e/be02830dc5e6787abcacea8ec182fa1e.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/02830dc5e6787abcacea8ec182fa1e/be02830dc5e6787abcacea8ec182fa1e.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Twinkle Twinkle Little Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Space Pirate"
+        },
+        {
+          "type": "Trait",
+          "value": "Offshoot"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Trait",
+          "value": "Sky Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#33 • Filly Goat Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "y0y0"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/79"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:78",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "78",
+      "collection": "-lmo-cryptobears",
+      "name": "#121 • The Bear Sea",
+      "fullName": "Let Me Out! CryptoBear #121 • The Bear Sea",
+      "num": 121,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/93710a2ec367c7ceed2d959f15d3b4/1e93710a2ec367c7ceed2d959f15d3b4.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/93710a2ec367c7ceed2d959f15d3b4/1e93710a2ec367c7ceed2d959f15d3b4.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "The Bear Sea"
+        },
+        {
+          "type": "Trait",
+          "value": "Seafaring"
+        },
+        {
+          "type": "Trait",
+          "value": "Underwater"
+        },
+        {
+          "type": "Trait",
+          "value": "Beverage"
+        },
+        {
+          "type": "Trait",
+          "value": "Fish Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/78"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:77",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "77",
+      "collection": "-lmo-cryptobears",
+      "name": "#120 • Facemelt Míncho",
+      "fullName": "Let Me Out! CryptoBear #120 • Facemelt Míncho",
+      "num": 120,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/c6ba4ed4b7acb001745eaf55591520/f5c6ba4ed4b7acb001745eaf55591520.gif",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/c6ba4ed4b7acb001745eaf55591520/f5c6ba4ed4b7acb001745eaf55591520.gif",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Facemelt Míncho"
+        },
+        {
+          "type": "Trait",
+          "value": "Animated"
+        },
+        {
+          "type": "Trait",
+          "value": "Spilled"
+        },
+        {
+          "type": "Trait",
+          "value": "Halcyon Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": true,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/77"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:76",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "76",
+      "collection": "-lmo-cryptobears",
+      "name": "#119 • Smitty Bearrits",
+      "fullName": "Let Me Out! CryptoBear #119 • Smitty Bearrits",
+      "num": 119,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/32a8e1a1ee7e08872f5cc74d26bc31/9332a8e1a1ee7e08872f5cc74d26bc31.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/32a8e1a1ee7e08872f5cc74d26bc31/9332a8e1a1ee7e08872f5cc74d26bc31.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Koala"
+        },
+        {
+          "type": "Name",
+          "value": "Smitty Bearrits"
+        },
+        {
+          "type": "Trait",
+          "value": "Eucalyptus"
+        },
+        {
+          "type": "Trait",
+          "value": "Hipster"
+        },
+        {
+          "type": "Trait",
+          "value": "Crime Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/76"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:75",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "75",
+      "collection": "-lmo-cryptobears",
+      "name": "#118 • Disenfranchised Cluster Bear",
+      "fullName": "Let Me Out! CryptoBear #118 • Disenfranchised Cluster Bear",
+      "num": 118,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/d118806a5aefee647fd9fd6a61760f/28d118806a5aefee647fd9fd6a61760f.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/d118806a5aefee647fd9fd6a61760f/28d118806a5aefee647fd9fd6a61760f.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Disenfranchised Cluster Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Hand-Drawn"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Trait",
+          "value": "Cash Money"
+        },
+        {
+          "type": "Trait",
+          "value": "Sepia Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#18 • Phillip, the Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "Widowpain"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/75"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:74",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "74",
+      "collection": "-lmo-cryptobears",
+      "name": "#117 • One Seventeen Bear",
+      "fullName": "Let Me Out! CryptoBear #117 • One Seventeen Bear",
+      "num": 117,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/eda2e216e103fc104a81877f916d98/a2eda2e216e103fc104a81877f916d98.webp",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/eda2e216e103fc104a81877f916d98/a2eda2e216e103fc104a81877f916d98.webp",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "One Seventeen Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Number Warrior"
+        },
+        {
+          "type": "Trait",
+          "value": "Hand-Drawn"
+        },
+        {
+          "type": "Trait",
+          "value": "Painted Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#17 • Prince Ugly Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "Widowpain"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/74"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:73",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "73",
+      "collection": "-lmo-cryptobears",
+      "name": "#116 • Doodles, the Craft Bear",
+      "fullName": "Let Me Out! CryptoBear #116 • Doodles, the Craft Bear",
+      "num": 116,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/aba44eeb2403f38416889a157eae26/c9aba44eeb2403f38416889a157eae26.webp",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/aba44eeb2403f38416889a157eae26/c9aba44eeb2403f38416889a157eae26.webp",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Art"
+        },
+        {
+          "type": "Name",
+          "value": "Doodles, the Craft Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Hand-Drawn"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Trait",
+          "value": "Inkshadow"
+        },
+        {
+          "type": "Trait",
+          "value": "Clean Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#2 • The Lost Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "Erin Summer"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/73"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:72",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "72",
+      "collection": "-lmo-cryptobears",
+      "name": "#115 • Simon the Slime",
+      "fullName": "Let Me Out! CryptoBear #115 • Simon the Slime",
+      "num": 115,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/a3f2a0438ef61e071a63a1205a4f4f/aba3f2a0438ef61e071a63a1205a4f4f.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/a3f2a0438ef61e071a63a1205a4f4f/aba3f2a0438ef61e071a63a1205a4f4f.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Slime"
+        },
+        {
+          "type": "Name",
+          "value": "Simon the Slime"
+        },
+        {
+          "type": "Trait",
+          "value": "Sloppy"
+        },
+        {
+          "type": "Trait",
+          "value": "Spilled"
+        },
+        {
+          "type": "Trait",
+          "value": "Swamp Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Slime"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/72"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:71",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "71",
+      "collection": "-lmo-cryptobears",
+      "name": "#114 • King Aibel",
+      "fullName": "Let Me Out! CryptoBear #114 • King Aibel",
+      "num": 114,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/7fb75b9c91588313e513d4ffb5110f/a47fb75b9c91588313e513d4ffb5110f.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/7fb75b9c91588313e513d4ffb5110f/a47fb75b9c91588313e513d4ffb5110f.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "King"
+        },
+        {
+          "type": "Name",
+          "value": "King Aibel"
+        },
+        {
+          "type": "Trait",
+          "value": "Macaroni"
+        },
+        {
+          "type": "Trait",
+          "value": "Forest Punk"
+        },
+        {
+          "type": "Trait",
+          "value": "Royal Family"
+        },
+        {
+          "type": "Trait",
+          "value": "Legacy"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Legacy",
+          "value": "#61 • Bear Calendar"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        },
+        {
+          "type": "Legacy Artist",
+          "value": "King Aibel"
+        }
+      ],
+      "isLegacy": true,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/71"
+    },
+    {
+      "id": "0xa05444c821d00b710fbb1b81ae938b02d36266b7:70",
+      "contract": "0xa05444c821d00b710fbb1b81ae938b02d36266b7",
+      "identifier": "70",
+      "collection": "-lmo-cryptobears",
+      "name": "#113 • Quantum Timeline Bear",
+      "fullName": "Let Me Out! CryptoBear #113 • Quantum Timeline Bear",
+      "num": 113,
+      "kind": "bear",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/fe040761166d87bfe25cb6e0bc517b/c8fe040761166d87bfe25cb6e0bc517b.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/fe040761166d87bfe25cb6e0bc517b/c8fe040761166d87bfe25cb6e0bc517b.jpeg",
+      "traits": [
+        {
+          "type": "Bear",
+          "value": "Bear"
+        },
+        {
+          "type": "Name",
+          "value": "Quantum Timeline Bear"
+        },
+        {
+          "type": "Trait",
+          "value": "Space Pirate"
+        },
+        {
+          "type": "Trait",
+          "value": "Lit"
+        },
+        {
+          "type": "Trait",
+          "value": "Stealth Family"
+        },
+        {
+          "type": "Animal",
+          "value": "Bear"
+        },
+        {
+          "type": "Crypto",
+          "value": "Bear"
+        },
+        {
+          "type": "Company",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBear"
+        },
+        {
+          "type": "Let Me Out!",
+          "value": "CryptoBears"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xa05444c821d00b710fbb1b81ae938b02d36266b7/70"
+    }
+  ],
+  "shirleys": [
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:56",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "56",
+      "collection": "shirley-",
+      "name": "#166 — Shirley Lisa",
+      "fullName": "#166 — Shirley Lisa",
+      "num": 166,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/0b145d9474a9a02d8a1bda5929f9d8/820b145d9474a9a02d8a1bda5929f9d8.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/0b145d9474a9a02d8a1bda5929f9d8/820b145d9474a9a02d8a1bda5929f9d8.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Meh Maggy"
+        },
+        {
+          "type": "Class",
+          "value": "Mountaineer"
+        },
+        {
+          "type": "Trait",
+          "value": "Up To Snuff"
+        },
+        {
+          "type": "Trait",
+          "value": "Magical"
+        },
+        {
+          "type": "Trait",
+          "value": "Community Collab"
+        },
+        {
+          "type": "Artist",
+          "value": "Katarina Vera"
+        },
+        {
+          "type": "Element",
+          "value": "Time"
+        },
+        {
+          "type": "Shirley",
+          "value": "Video"
+        },
+        {
+          "type": "Art Style",
+          "value": "Post-Surrealism"
+        },
+        {
+          "type": "Evolved From",
+          "value": "#143 — Overcooked Shirley"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/56"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:55",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "55",
+      "collection": "shirley-",
+      "name": "#165 — a1Shirley6z",
+      "fullName": "#165 — a1Shirley6z",
+      "num": 165,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/20f722c9b708b670f8bc66c4e5cd33/c920f722c9b708b670f8bc66c4e5cd33.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/20f722c9b708b670f8bc66c4e5cd33/c920f722c9b708b670f8bc66c4e5cd33.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Betty Bop"
+        },
+        {
+          "type": "Class",
+          "value": "Prophet"
+        },
+        {
+          "type": "Trait",
+          "value": "Outplayed"
+        },
+        {
+          "type": "Trait",
+          "value": "Sneaky"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Surprise"
+        },
+        {
+          "type": "Shirley",
+          "value": "Pampero"
+        },
+        {
+          "type": "Art Style",
+          "value": "Beep Boop"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/55"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:54",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "54",
+      "collection": "shirley-",
+      "name": "#164 — Shirley So",
+      "fullName": "#164 — Shirley So",
+      "num": 164,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/6d4b48ed3fb72927f60214c8642312/446d4b48ed3fb72927f60214c8642312.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/6d4b48ed3fb72927f60214c8642312/446d4b48ed3fb72927f60214c8642312.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Jacob"
+        },
+        {
+          "type": "Class",
+          "value": "Scientist"
+        },
+        {
+          "type": "Trait",
+          "value": "Off-Meta"
+        },
+        {
+          "type": "Trait",
+          "value": "Thrifty"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Ice"
+        },
+        {
+          "type": "Shirley",
+          "value": "Defoe"
+        },
+        {
+          "type": "Art Style",
+          "value": "Graphic Novel"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/54"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:53",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "53",
+      "collection": "shirley-",
+      "name": "#163 — Shirley Not",
+      "fullName": "#163 — Shirley Not",
+      "num": 163,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/0132638d215a0939a7421ed6cf4cac/0b0132638d215a0939a7421ed6cf4cac.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/0132638d215a0939a7421ed6cf4cac/0b0132638d215a0939a7421ed6cf4cac.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Shawn"
+        },
+        {
+          "type": "Class",
+          "value": "Comedian"
+        },
+        {
+          "type": "Trait",
+          "value": "Blissful"
+        },
+        {
+          "type": "Trait",
+          "value": "Radiated"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Candy"
+        },
+        {
+          "type": "Shirley",
+          "value": "Merlot"
+        },
+        {
+          "type": "Art Style",
+          "value": "Van Gogh"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/53"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:52",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "52",
+      "collection": "shirley-",
+      "name": "#162 — This Isn't Shirley...",
+      "fullName": "#162 — This Isn't Shirley...",
+      "num": 162,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/32386ec7fdbe37a800d556cf0b4210/c332386ec7fdbe37a800d556cf0b4210.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/32386ec7fdbe37a800d556cf0b4210/c332386ec7fdbe37a800d556cf0b4210.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Sméagol, the Eagle"
+        },
+        {
+          "type": "Class",
+          "value": "Absolute Clown"
+        },
+        {
+          "type": "Trait",
+          "value": "World Leader"
+        },
+        {
+          "type": "Trait",
+          "value": "Well-Fed"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Fire"
+        },
+        {
+          "type": "Shirley",
+          "value": "Gizmo"
+        },
+        {
+          "type": "Art Style",
+          "value": "Haunted"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/52"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:51",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "51",
+      "collection": "shirley-",
+      "name": "#161 — Strawberry Shirleycake",
+      "fullName": "#161 — Strawberry Shirleycake",
+      "num": 161,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/4889da5bde86e8792603279e37ec57/6f4889da5bde86e8792603279e37ec57.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/4889da5bde86e8792603279e37ec57/6f4889da5bde86e8792603279e37ec57.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Chelsey Peanut"
+        },
+        {
+          "type": "Class",
+          "value": "Mystic"
+        },
+        {
+          "type": "Trait",
+          "value": "Too Warm"
+        },
+        {
+          "type": "Trait",
+          "value": "Sweet Music"
+        },
+        {
+          "type": "Trait",
+          "value": "Community Collab"
+        },
+        {
+          "type": "Artist",
+          "value": "Santa Maria"
+        },
+        {
+          "type": "Element",
+          "value": "Love"
+        },
+        {
+          "type": "Shirley",
+          "value": "Ethereo"
+        },
+        {
+          "type": "Art Style",
+          "value": "Brain Void"
+        },
+        {
+          "type": "Evolved From",
+          "value": "#71 — Cream Shirley"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/51"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:50",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "50",
+      "collection": "shirley-",
+      "name": "#160 — Francisco Shirley",
+      "fullName": "#160 — Francisco Shirley",
+      "num": 160,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/c8d284cfdbc913a3683ce0ff1c7bf6/7cc8d284cfdbc913a3683ce0ff1c7bf6.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/c8d284cfdbc913a3683ce0ff1c7bf6/7cc8d284cfdbc913a3683ce0ff1c7bf6.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Francisco"
+        },
+        {
+          "type": "Class",
+          "value": "Bard"
+        },
+        {
+          "type": "Trait",
+          "value": "Poised"
+        },
+        {
+          "type": "Trait",
+          "value": "Dominator"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Weed Whacker"
+        },
+        {
+          "type": "Shirley",
+          "value": "Crisco"
+        },
+        {
+          "type": "Art Style",
+          "value": "Photograph"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/50"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:49",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "49",
+      "collection": "shirley-",
+      "name": "#159 — Nutritious Shirley",
+      "fullName": "#159 — Nutritious Shirley",
+      "num": 159,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/97204cc1663bd2f37e4b4f8cfe5781/ea97204cc1663bd2f37e4b4f8cfe5781.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/97204cc1663bd2f37e4b4f8cfe5781/ea97204cc1663bd2f37e4b4f8cfe5781.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Veronica"
+        },
+        {
+          "type": "Class",
+          "value": "Degen"
+        },
+        {
+          "type": "Trait",
+          "value": "Fierce"
+        },
+        {
+          "type": "Trait",
+          "value": "Jealous"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Fusion"
+        },
+        {
+          "type": "Shirley",
+          "value": "Lambeau"
+        },
+        {
+          "type": "Art Style",
+          "value": "Van Gogh"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/49"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:48",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "48",
+      "collection": "shirley-",
+      "name": "#158 — Dopamine Shirley",
+      "fullName": "#158 — Dopamine Shirley",
+      "num": 158,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/a78350326b3153e6c6dd565c189a4b/46a78350326b3153e6c6dd565c189a4b.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/a78350326b3153e6c6dd565c189a4b/46a78350326b3153e6c6dd565c189a4b.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Kebab"
+        },
+        {
+          "type": "Class",
+          "value": "Impostor"
+        },
+        {
+          "type": "Trait",
+          "value": "Harmless"
+        },
+        {
+          "type": "Trait",
+          "value": "Expressive"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Pollen"
+        },
+        {
+          "type": "Shirley",
+          "value": "Lotto"
+        },
+        {
+          "type": "Art Style",
+          "value": "Papier-mâché"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/48"
+    },
+    {
+      "id": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8:47",
+      "contract": "0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8",
+      "identifier": "47",
+      "collection": "shirley-",
+      "name": "#157 — Serotonin Shirley",
+      "fullName": "#157 — Serotonin Shirley",
+      "num": 157,
+      "kind": "shirley",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/7da90e60bb23a5ad2a65364aa39703/db7da90e60bb23a5ad2a65364aa39703.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/7da90e60bb23a5ad2a65364aa39703/db7da90e60bb23a5ad2a65364aa39703.jpeg",
+      "traits": [
+        {
+          "type": "Face",
+          "value": "Kimani"
+        },
+        {
+          "type": "Class",
+          "value": "Titan"
+        },
+        {
+          "type": "Trait",
+          "value": "Infected"
+        },
+        {
+          "type": "Trait",
+          "value": "Egoistic"
+        },
+        {
+          "type": "Artist",
+          "value": "Kimani Okearah"
+        },
+        {
+          "type": "Element",
+          "value": "Socialism"
+        },
+        {
+          "type": "Shirley",
+          "value": "Hoosgow"
+        },
+        {
+          "type": "Art Style",
+          "value": "Sacramento Dumpster Juice"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0x0e0b2621d7a06fafff7d4c9f426767c6204e6da8/47"
+    }
+  ],
+  "lmoTokens": [
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:8",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "8",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#368 • Long Wait-List",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #368 • Long Wait-List",
+      "num": 368,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/9aebce7524bfe872d30edb298bfcd1/769aebce7524bfe872d30edb298bfcd1.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/9aebce7524bfe872d30edb298bfcd1/769aebce7524bfe872d30edb298bfcd1.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Silvercraft"
+        },
+        {
+          "type": "Logo",
+          "value": "Solitary"
+        },
+        {
+          "type": "Trait",
+          "value": "Flavorful"
+        },
+        {
+          "type": "Trait",
+          "value": "Seed Sauce"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Inkwaste"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/8"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:7",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "7",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#367 • It Leaked By Itself",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #367 • It Leaked By Itself",
+      "num": 367,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/78e675f8df5540c7e73c24aac168d2/5d78e675f8df5540c7e73c24aac168d2.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/78e675f8df5540c7e73c24aac168d2/5d78e675f8df5540c7e73c24aac168d2.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Disruptive"
+        },
+        {
+          "type": "Logo",
+          "value": "May"
+        },
+        {
+          "type": "Trait",
+          "value": "Paintcraft"
+        },
+        {
+          "type": "Trait",
+          "value": "Prophecy"
+        },
+        {
+          "type": "Trait",
+          "value": "Left Brain"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Soup"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "367"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/7"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:6",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "6",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#366 • Golden Lies",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #366 • Golden Lies",
+      "num": 366,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/f1ccf6281ebc08065d64c006bc5407/1ff1ccf6281ebc08065d64c006bc5407.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/f1ccf6281ebc08065d64c006bc5407/1ff1ccf6281ebc08065d64c006bc5407.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "New Metal"
+        },
+        {
+          "type": "Logo",
+          "value": "Dots"
+        },
+        {
+          "type": "Trait",
+          "value": "Swampling"
+        },
+        {
+          "type": "Trait",
+          "value": "Pleasure To Meet You"
+        },
+        {
+          "type": "Trait",
+          "value": "Valley"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Neon Punk"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "366"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/6"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:5",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "5",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#365 • The Full Calendar",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #365 • The Full Calendar",
+      "num": 365,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/e6be9cc9559a3f57ad393f5b6cdc09/f2e6be9cc9559a3f57ad393f5b6cdc09.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/e6be9cc9559a3f57ad393f5b6cdc09/f2e6be9cc9559a3f57ad393f5b6cdc09.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Wavy"
+        },
+        {
+          "type": "Logo",
+          "value": "Morning Glory"
+        },
+        {
+          "type": "Trait",
+          "value": "Conscious"
+        },
+        {
+          "type": "Trait",
+          "value": "Faded"
+        },
+        {
+          "type": "Trait",
+          "value": "Mystic"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Proof of Origin"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "365"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/5"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:4",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "4",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#364 • Our Last Breath",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #364 • Our Last Breath",
+      "num": 364,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/1f252e3bedf7df328706214d016514/1f1f252e3bedf7df328706214d016514.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/1f252e3bedf7df328706214d016514/1f1f252e3bedf7df328706214d016514.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Frosties"
+        },
+        {
+          "type": "Logo",
+          "value": "Snowstorm"
+        },
+        {
+          "type": "Trait",
+          "value": "Forgotten"
+        },
+        {
+          "type": "Trait",
+          "value": "Irresistable"
+        },
+        {
+          "type": "Trait",
+          "value": "Papercraft"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Coffee Shop"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "364"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/4"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:3",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "3",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#363 • Sound Strategem",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #363 • Sound Strategem",
+      "num": 363,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/840a3df7b19ca2ff61be30dc74e627/f5840a3df7b19ca2ff61be30dc74e627.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/840a3df7b19ca2ff61be30dc74e627/f5840a3df7b19ca2ff61be30dc74e627.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Tin Roof"
+        },
+        {
+          "type": "Logo",
+          "value": "Ghastly"
+        },
+        {
+          "type": "Trait",
+          "value": "Forced Contract Pivot"
+        },
+        {
+          "type": "Trait",
+          "value": "Renewal"
+        },
+        {
+          "type": "Trait",
+          "value": "Microbial"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Dimensional"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "363"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/3"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:2",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "2",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#362 • It Leaked By Itself",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #362 • It Leaked By Itself",
+      "num": 362,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/2c1b10dce2aeeae5900fc4170d6bda/242c1b10dce2aeeae5900fc4170d6bda.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/2c1b10dce2aeeae5900fc4170d6bda/242c1b10dce2aeeae5900fc4170d6bda.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Salmon"
+        },
+        {
+          "type": "Logo",
+          "value": "Volcanic"
+        },
+        {
+          "type": "Trait",
+          "value": "Low Art"
+        },
+        {
+          "type": "Trait",
+          "value": "Stained"
+        },
+        {
+          "type": "Trait",
+          "value": "Valley"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Contaminated"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "362"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/2"
+    },
+    {
+      "id": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336:1",
+      "contract": "0xd3a3405d89f0d8e0521147cf0d5bd64329757336",
+      "identifier": "1",
+      "collection": "-letmeout-productions-ownership",
+      "name": "#361 • Life Goes On",
+      "fullName": "Let Me Out Productions - 0.0002% of Company Ownership - #361 • Life Goes On",
+      "num": 361,
+      "kind": "lmo",
+      "imageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/b1de0c9f3cb2e9ec4c0debf8c13720/d1b1de0c9f3cb2e9ec4c0debf8c13720.jpeg",
+      "originalImageUrl": "https://i2c.seadn.io/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/b1de0c9f3cb2e9ec4c0debf8c13720/d1b1de0c9f3cb2e9ec4c0debf8c13720.jpeg",
+      "traits": [
+        {
+          "type": "LMO",
+          "value": "Structure"
+        },
+        {
+          "type": "NFT",
+          "value": "Approach"
+        },
+        {
+          "type": "Logo",
+          "value": "Original"
+        },
+        {
+          "type": "Logo",
+          "value": "March"
+        },
+        {
+          "type": "Trait",
+          "value": "Harsh"
+        },
+        {
+          "type": "Trait",
+          "value": "Renewal"
+        },
+        {
+          "type": "Trait",
+          "value": "Insert Coin to Continue"
+        },
+        {
+          "type": "Creator",
+          "value": "Equity"
+        },
+        {
+          "type": "Ownership",
+          "value": "Token"
+        },
+        {
+          "type": "Background",
+          "value": "Dry Lands"
+        },
+        {
+          "type": "Collective",
+          "value": "Ownership"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Company Ownership Token"
+        },
+        {
+          "type": "Let Me Out",
+          "value": "Productions"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Approach"
+        },
+        {
+          "type": "Tokenomics",
+          "value": "Innovation"
+        },
+        {
+          "type": "Film Studio",
+          "value": "Let Me Out Productions"
+        },
+        {
+          "type": "Collaborative",
+          "value": "Collective"
+        },
+        {
+          "type": "Company Ownership",
+          "value": "Tokens"
+        },
+        {
+          "type": "Puzzle Chronology",
+          "value": "361"
+        }
+      ],
+      "isLegacy": false,
+      "isAnimated": false,
+      "hasHat": false,
+      "hasGlasses": false,
+      "hasGoatee": false,
+      "openseaUrl": "https://opensea.io/assets/ethereum/0xd3a3405d89f0d8e0521147cf0d5bd64329757336/1"
+    }
+  ]
+}

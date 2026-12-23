@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/types.ts","./src/components/three/BattleBearFlagScene.tsx","./src/components/three/BearCharacter.tsx","./src/components/three/ProceduralTextures.ts","./src/components/three/PuzzleTundraScene.tsx","./src/components/ui/Modals.tsx","./src/lib/audio.ts","./src/lib/palette.ts","./src/lib/store.ts"],"version":"5.9.3"}
