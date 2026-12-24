@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -6,10 +6,11 @@ interface SkyDomeProps {
   topColor: string;
   midColor: string;
   horizonColor: string;
+  radius?: number;
 }
 
 /** Smooth painterly gradient sky dome so scenes never sit in a flat black void. */
-export function SkyDome({ topColor, midColor, horizonColor }: SkyDomeProps) {
+export const SkyDome = memo(function SkyDome({ topColor, midColor, horizonColor, radius = 160 }: SkyDomeProps) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -47,14 +48,14 @@ export function SkyDome({ topColor, midColor, horizonColor }: SkyDomeProps) {
   );
 
   return (
-    <mesh material={mat} scale={[160, 160, 160]}>
-      <sphereGeometry args={[1, 32, 24]} />
+    <mesh material={mat} scale={[radius, radius, radius]}>
+      <sphereGeometry args={[1, 24, 18]} />
     </mesh>
   );
-}
+});
 
 /** Animated flowing aurora borealis curtains for Puzzle Tundra. */
-export function AuroraCurtains() {
+export const AuroraCurtains = memo(function AuroraCurtains() {
   const matRef = useRef<THREE.ShaderMaterial>(null);
 
   const mat = useMemo(
@@ -108,19 +109,19 @@ export function AuroraCurtains() {
   return (
     <group>
       <mesh position={[0, 17, -54]} rotation={[0.12, 0, 0.04]}>
-        <planeGeometry args={[128, 24, 64, 4]} />
+        <planeGeometry args={[128, 24, 48, 4]} />
         <primitive object={mat} ref={matRef} attach="material" />
       </mesh>
       <mesh position={[-10, 22, -60]} rotation={[0.14, 0.1, -0.05]}>
-        <planeGeometry args={[110, 18, 48, 4]} />
+        <planeGeometry args={[110, 18, 36, 4]} />
         <primitive object={mat} attach="material" />
       </mesh>
     </group>
   );
-}
+});
 
 /** Ring of dramatic faceted mountain peaks framing the horizon. */
-export function MountainRing({
+export const MountainRing = memo(function MountainRing({
   radius = 68,
   count = 20,
   baseColor = '#1e293b',
@@ -140,7 +141,7 @@ export function MountainRing({
       Array.from({ length: count }).map((_, i) => {
         const ang = (i / count) * Math.PI * 2 + (i % 2) * 0.08;
         const h = minH + ((Math.sin(i * 3.7) * 0.5 + 0.5) * (maxH - minH));
-        const r = 10 + (i % 3) * 4.5;
+        const r = Math.max(10, radius * 0.14) + (i % 3) * (radius * 0.05);
         return { x: Math.cos(ang) * radius, z: Math.sin(ang) * radius - 4, h, r, rot: i * 1.1 };
       }),
     [radius, count, minH, maxH]
@@ -162,4 +163,4 @@ export function MountainRing({
       ))}
     </group>
   );
-}
+});

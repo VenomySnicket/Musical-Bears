@@ -4,12 +4,9 @@ A 3D web game for **Musical Bears: A Let Me Out! CryptoBears Musical** built wit
 
 ## Features
 - **Live OpenSea Catalog (`src/data/liveCatalog.json`):** Seeded with real bears (`lmo-cryptobears` & `-lmo-cryptobears`), comedic **Shirley, Though?** enemies (`shirley-`), and **Let Me Out Productions** ownership tokens (`-letmeout-productions-ownership`).
-- **4-Sided Portrait Block-Head Bears:** Full bear artwork UV-mapped on all 4 vertical sides of the head, with live canvas color sampling so each bear's body responds to its portrait palette.
-- **Body Archetypes & Proportions:** Normal bear, **Koala** (joke), Gummy, Teddy, Anime Villain — plus Yogi-and-little-one width & height scaling.
-- **3D Pop-Out Traits & Animated Glow:** Hat, Glasses, and Goatee pop out in 3D on static bears; Animated bears emit a special pulsing glow instead.
-- **Legacy-Only Materials:** **Gold, Silver, Gemstone, Nebula, and Watercolor** bodies are strictly reserved for Legacy bears (co-published from a regular bear).
-- **Level 1 — *The Puzzle Tundra*:** Hibernation cavern wake-up → painterly tundra snowfield, color-bleeding footprints, 3 spatial multi-song zones, collectible Song Shards, Shirley enemies, LMO size-morph finds, and an Echo-Lock musical puzzle gate.
-- **3D *Battle Bear Flag* (PFBBF):** Fixed regulation field size with a subtle gradual hill crowned by the **Union Zone Gazebo**, Flag Belts, **Ranked (clean field)** vs **Custom (user obstacles)**, and a tactical **Wheelchair Mode** (slower speed, tighter pivot defense, downhill surge).
+- **Cubivore Multi-Bear Evolution (1–6 Bear Cubes):** Start as a single rolling, jumping, slightly-rounded 6-sided bear cube with material borders (Wood, Water, Elemental, Metal, Matte, Gloss, plus Legacy-only Gold, Silver, Gemstone, Nebula, and Watercolor). Each level (or via the Body Builder), graft new Bear Cubes onto 6 sockets (`Core`, `Hind`, `Left Limb`, `Right Limb`, `Crown`, `Snout`) to evolve how you move: **Tumble Roller → Loping Inchworm / Waddling Totem → Blocky Strider → Quadruped Beast → Apex Colossus** (with Chomp-Lunge Dash & Double Jump).
+- **Level Progression — *The Puzzle Tundra*:** Hibernation cavern wake-up → painterly tundra snowfield, color-bleeding footprints, 3 spatial multi-song zones, collectible Song Shards, Shirley enemies, LMO size-morph finds, Phillip, the Bear (Stenogra-Mech) boss encounter, Echo-Lock puzzle gate, and Aurora Portal level advancement into new biomes.
+- **3D *Battle Bear Flag* (PFBBF):** Massive `220 × 220` (`100 × 100` yd) 4-corner regulation stadium with a subtle gradual central hill crowned by the **Union Zone Gazebo**, live radar mini-map, 3 camera zoom views (`Wide`, `Stadium`, `Close`), 4-team alliances (**The Paw** vs **The Claw**), elemental roles, and **Ranked** vs **Custom** obstacles.
 - **Jukebox & Bear Market Merch Atelier:** Replay unlocked song motifs, link to the official pilot musical, and preview your active bear across official wiki merch with live `X / 1,000` edition counts.
 
 ## Quick Start

@@ -1,10 +1,9 @@
 export type GameMode = 'tundra' | 'bbf';
 
-export type BodyArchetype = 'normal' | 'koala' | 'gummy' | 'teddy' | 'villain';
-
-export type BodyMaterial =
+export type CubeMaterial =
   | 'auto'
-  | 'fur'
+  | 'matte'
+  | 'gloss'
   | 'wood'
   | 'water'
   | 'elemental'
@@ -73,6 +72,7 @@ export interface BbfObstacle {
 export type BbfRole = 'flag' | 'fire' | 'water' | 'wind' | 'flora';
 export type BbfTeamId = 0 | 1 | 2 | 3;
 export type BbfFormat = 'traditional' | 'double' | 'triple';
+export type BbfCameraView = 'close' | 'wide' | 'stadium';
 
 export interface BbfTeamConfig {
   id: BbfTeamId;
@@ -87,18 +87,18 @@ export interface BbfTeamConfig {
 }
 
 export const BBF_TEAMS: BbfTeamConfig[] = [
-  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -17, cornerZ: 12 },
-  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -17, cornerZ: -12 },
-  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 17, cornerZ: -12 },
-  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 17, cornerZ: 12 },
+  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -88, cornerZ: 88 },
+  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -88, cornerZ: -88 },
+  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 88, cornerZ: -88 },
+  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 88, cornerZ: 88 },
 ];
 
 export const BBF_ROLE_BELT_COLORS: Record<BbfRole, string> = {
-  flag: '#facc15',  // Yellow belt
-  fire: '#ef4444',  // Red belt
-  water: '#3b82f6', // Blue belt
-  wind: '#e2e8f0',  // Silver belt
-  flora: '#22c55e', // Green belt
+  flag: '#facc15',  // Yellow
+  fire: '#ef4444',  // Red
+  water: '#3b82f6', // Blue
+  wind: '#e2e8f0',  // Silver
+  flora: '#22c55e', // Green
 };
 
 export const BBF_ROLE_LABELS: Record<BbfRole, string> = {
@@ -126,7 +126,7 @@ export interface MerchItem {
   emoji: string;
 }
 
-export const LEGACY_ONLY_MATERIALS: BodyMaterial[] = [
+export const LEGACY_ONLY_MATERIALS: CubeMaterial[] = [
   'gold',
   'silver',
   'gemstone',

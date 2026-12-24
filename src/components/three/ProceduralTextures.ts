@@ -113,8 +113,8 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
       ctx.fillStyle = '#1d6f42';
       ctx.fillRect(0, 0, sz, sz);
 
-      // Alternating mowed turf stripes with gentle variation
-      const stripes = 14;
+      // Alternating mowed turf stripes (20 strips = every 5 yards across the 100-yd field)
+      const stripes = 20;
       const stripeW = sz / stripes;
       for (let i = 0; i < stripes; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#228b4f' : '#186a3b';
@@ -134,44 +134,70 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
         ctx.fillRect(x, y, 3, 14 + Math.random() * 14);
       }
 
-      // Crisp chalk markings: Outer regulation touchline
-      ctx.strokeStyle = 'rgba(248,250,252,0.85)';
+      const pad = 20;
+      const play = sz - pad * 2;
+
+      // Subtle 10-yard grid lines across the full 100×100 yd stadium so players feel the huge scale
+      ctx.strokeStyle = 'rgba(248,250,252,0.18)';
+      ctx.lineWidth = 2;
+      for (let i = 1; i < 10; i++) {
+        const p = pad + (play * i) / 10;
+        ctx.beginPath();
+        ctx.moveTo(p, pad);
+        ctx.lineTo(p, sz - pad);
+        ctx.moveTo(pad, p);
+        ctx.lineTo(sz - pad, p);
+        ctx.stroke();
+      }
+
+      // Crisp outer regulation 100×100 yd touchline
+      ctx.strokeStyle = 'rgba(248,250,252,0.9)';
       ctx.lineWidth = 8;
-      ctx.strokeRect(24, 24, sz - 48, sz - 48);
+      ctx.strokeRect(pad, pad, play, play);
 
-      // Midfield line
+      // Alliance dividing line (The Paw West vs The Claw East)
       ctx.beginPath();
-      ctx.moveTo(sz / 2, 24);
-      ctx.lineTo(sz / 2, sz - 24);
-      ctx.strokeStyle = 'rgba(248,250,252,0.6)';
-      ctx.lineWidth = 5;
+      ctx.moveTo(sz / 2, pad);
+      ctx.lineTo(sz / 2, sz - pad);
+      ctx.strokeStyle = 'rgba(248,250,252,0.78)';
+      ctx.lineWidth = 6;
       ctx.stroke();
 
-      // Endzone colored tints (Team Blue left, Team Red right)
-      ctx.fillStyle = 'rgba(56,189,248,0.18)';
-      ctx.fillRect(24, 24, 110, sz - 48);
-      ctx.fillStyle = 'rgba(244,63,94,0.18)';
-      ctx.fillRect(sz - 134, 24, 110, sz - 48);
-
-      // Inner endzone chalk lines
-      ctx.strokeStyle = 'rgba(248,250,252,0.75)';
-      ctx.lineWidth = 5;
+      // North/South quadrant dashed chalk line
       ctx.beginPath();
-      ctx.moveTo(134, 24);
-      ctx.lineTo(134, sz - 24);
-      ctx.moveTo(sz - 134, 24);
-      ctx.lineTo(sz - 134, sz - 24);
+      ctx.moveTo(pad, sz / 2);
+      ctx.lineTo(sz - pad, sz / 2);
+      ctx.strokeStyle = 'rgba(248,250,252,0.38)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([16, 14]);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4 Corner Genesis Zone Chalk Boxes (A: SW Blue, B: NW Yellow, C: NE Red, D: SE Purple)
+      const box = play * 0.18;
+      const corners = [
+        { x: pad, y: sz - pad - box, fill: 'rgba(56,189,248,0.22)' },
+        { x: pad, y: pad, fill: 'rgba(250,204,21,0.22)' },
+        { x: sz - pad - box, y: pad, fill: 'rgba(244,63,94,0.22)' },
+        { x: sz - pad - box, y: sz - pad - box, fill: 'rgba(168,85,247,0.22)' },
+      ];
+      corners.forEach((c) => {
+        ctx.fillStyle = c.fill;
+        ctx.fillRect(c.x, c.y, box, box);
+        ctx.strokeStyle = 'rgba(248,250,252,0.78)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(c.x, c.y, box, box);
+      });
 
       // Concentric Hill Contour Chalk Rings around Union Zone Gazebo
       const cx = sz / 2;
       const cy = sz / 2;
-      [250, 175].forEach((r, idx) => {
+      [310, 220, 125].forEach((r, idx) => {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = idx === 0 ? 'rgba(254,240,138,0.28)' : 'rgba(254,240,138,0.52)';
-        ctx.lineWidth = idx === 0 ? 4 : 6;
-        ctx.setLineDash(idx === 0 ? [18, 14] : []);
+        ctx.strokeStyle = idx === 2 ? 'rgba(254,240,138,0.72)' : idx === 1 ? 'rgba(254,240,138,0.42)' : 'rgba(254,240,138,0.24)';
+        ctx.lineWidth = idx === 2 ? 6 : 4;
+        ctx.setLineDash(idx === 2 ? [] : [18, 14]);
         ctx.stroke();
       });
       ctx.setLineDash([]);

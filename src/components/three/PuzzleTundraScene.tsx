@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, RoundedBox, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
+import { getCubivoreGait } from '../../lib/cubivore';
 import { audioEngine } from '../../lib/audio';
 import { BearCharacter } from './BearCharacter';
 import { AuroraCurtains, MountainRing, SkyDome } from './Atmosphere';
@@ -10,28 +11,43 @@ import { createPaintedSnowSet } from './ProceduralTextures';
 
 /** Deterministic painterly tundra heightmap (shared by terrain mesh & all grounded entities). */
 function getTundraHeight(x: number, z: number): number {
-  // Smooth rolling snowdrifts across the main play area
   const drifts =
     Math.sin(x * 0.085) * Math.cos(z * 0.075) * 1.45 +
     Math.sin(x * 0.16 + 1.1) * Math.sin(z * 0.14 - 0.6) * 0.62 +
     Math.cos((x + z) * 0.055) * 0.55;
 
-  // Elevated scenic overlook / amphitheater terrace behind the Echo Lock & Aurora Portal
   const northRidge = Math.max(0, (-z - 16) / 22);
   const overlook = Math.min(1, northRidge) ** 1.35 * 3.1;
-
-  // Gentle side foothills framing the valley bowl
   const bowl = Math.max(0, (Math.abs(x) - 18) / 26) ** 1.4 * 3.6;
-
-  // Subtle rise around the far outer horizon so terrain blends smoothly into MountainRing
   const dist = Math.hypot(x, z + 6);
   const perimeter = Math.max(0, (dist - 40) / 36) ** 1.5 * 5.8;
-
-  // Keep player spawn area near (0, 6) comfortable & readable
   const spawnFlat = Math.exp(-((x * x) / 36 + ((z - 6) * (z - 6)) / 36));
-  const raw = drifts * (1 - spawnFlat * 0.65) + overlook + bowl + perimeter;
-  return raw;
+  return drifts * (1 - spawnFlat * 0.65) + overlook + bowl + perimeter;
 }
+
+const BOSS_PALETTE = { primary: '#64748b', secondary: '#e2e8f0', accent: '#f59e0b', glow: '#fbbf24' };
+const BOSS_HOP = { period: 3.4, phase: 0.8, height: 2.3, duration: 0.7 };
+
+/** Isolated splatter layer so footprint paints NEVER re-render PuzzleTundraScene! */
+const TundraSplatterLayer = memo(function TundraSplatterLayer() {
+  const splatters = useGameStore((s) => s.splatters);
+  const geo = useMemo(() => new THREE.CircleGeometry(1, 14), []);
+  return (
+    <group>
+      {splatters.map((sp) => (
+        <mesh
+          key={sp.id}
+          geometry={geo}
+          position={[sp.x, getTundraHeight(sp.x, sp.z) + 0.06, sp.z]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[sp.radius, sp.radius, 1]}
+        >
+          <meshBasicMaterial color={sp.color} transparent opacity={0.36} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+});
 
 interface ShardData {
   id: string;
@@ -56,14 +72,22 @@ interface LmoFind {
   imageUrl: string;
   x: number;
   z: number;
-  wDelta: number;
-  hDelta: number;
+  scaleDelta: number;
 }
 
 function useKeyboard() {
   const keys = useRef<Record<string, boolean>>({});
+  const jumpQueued = useRef(0);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+        if (e.code === 'Space' && !e.repeat) {
+          jumpQueued.current = 0.14;
+        }
+      }
       keys.current[e.code] = true;
     };
     const up = (e: KeyboardEvent) => {
@@ -76,10 +100,10 @@ function useKeyboard() {
       window.removeEventListener('keyup', up);
     };
   }, []);
-  return keys;
+  return { keys, jumpQueued };
 }
 
-function ShirleyEnemy({
+const ShirleyEnemy = memo(function ShirleyEnemy({
   data,
   playerPos,
   onBonk,
@@ -138,33 +162,49 @@ function ShirleyEnemy({
       </mesh>
     </group>
   );
-}
+});
 
 export function PuzzleTundraScene() {
   const { camera } = useThree();
-  const keys = useKeyboard();
+  const { keys, jumpQueued } = useKeyboard();
   const playerGroup = useRef<THREE.Group>(null);
   const startY = getTundraHeight(0, 6);
   const playerPos = useRef(new THREE.Vector3(0, startY, 6));
   const playerVel = useRef(new THREE.Vector3(0, 0, 0));
-  const playerYaw = useRef(Math.PI);
-  const speedRef = useRef(0);
+  const airHeightRef = useRef(0);
+  const isDashingRef = useRef(false);
+  const coyoteTimer = useRef(0);
+  const airJumpsUsed = useRef(0);
+  const wasAirborne = useRef(false);
+  const portalCd = useRef(0);
   const splatterTimer = useRef(0);
   const portalRef = useRef<THREE.Mesh>(null);
 
+  const scratch = useMemo(
+    () => ({
+      fwd: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(0, 1, 0),
+      move: new THREE.Vector3(),
+      desiredCam: new THREE.Vector3(),
+    }),
+    []
+  );
+
   const selectedBear = useGameStore((s) => s.selectedBear);
   const palette = useGameStore((s) => s.palette);
-  const archetype = useGameStore((s) => s.archetype);
-  const bodyMaterial = useGameStore((s) => s.bodyMaterial);
-  const bearWidth = useGameStore((s) => s.bearWidth);
-  const bearHeight = useGameStore((s) => s.bearHeight);
+  const cubeMaterial = useGameStore((s) => s.cubeMaterial);
+  const cubeScale = useGameStore((s) => s.cubeScale);
+  const bodyBlocks = useGameStore((s) => s.bodyBlocks);
+  const tundraLevel = useGameStore((s) => s.tundraLevel);
+  const advanceTundraLevel = useGameStore((s) => s.advanceTundraLevel);
+  const gait = useMemo(() => getCubivoreGait(bodyBlocks), [bodyBlocks]);
   const zones = useGameStore((s) => s.zones);
   const activeZoneId = useGameStore((s) => s.activeZoneId);
   const setActiveZoneId = useGameStore((s) => s.setActiveZoneId);
   const collectShard = useGameStore((s) => s.collectShard);
   const collectLmoPickup = useGameStore((s) => s.collectLmoPickup);
   const bonkShirley = useGameStore((s) => s.bonkShirley);
-  const splatters = useGameStore((s) => s.splatters);
   const addSplatter = useGameStore((s) => s.addSplatter);
   const gateUnlocked = useGameStore((s) => s.gateUnlocked);
   const echoProgress = useGameStore((s) => s.echoProgress);
@@ -191,7 +231,6 @@ export function PuzzleTundraScene() {
   const bossBear = useMemo(() => CATALOG.bears.find((b) => b.num === 18) || CATALOG.bears[0], []);
   const bossCd = useRef(0);
   const bossGroupRef = useRef<THREE.Group>(null);
-  const bossSpeedRef = useRef(0.5);
 
   const snowSet = useMemo(() => createPaintedSnowSet(), []);
 
@@ -262,9 +301,9 @@ export function PuzzleTundraScene() {
   const lmoFinds = useMemo<LmoFind[]>(() => {
     const pick = (i: number) => CATALOG.lmoTokens[i % CATALOG.lmoTokens.length];
     return [
-      { id: 'lmo-1', name: pick(0).name, imageUrl: pick(0).imageUrl, x: -6, z: 9, wDelta: 0.22, hDelta: -0.06 },
-      { id: 'lmo-2', name: pick(1).name, imageUrl: pick(1).imageUrl, x: 7, z: 7, wDelta: -0.1, hDelta: 0.24 },
-      { id: 'lmo-3', name: pick(2).name, imageUrl: pick(2).imageUrl, x: -14, z: -18, wDelta: 0.14, hDelta: 0.14 },
+      { id: 'lmo-1', name: pick(0).name, imageUrl: pick(0).imageUrl, x: -6, z: 9, scaleDelta: 0.16 },
+      { id: 'lmo-2', name: pick(1).name, imageUrl: pick(1).imageUrl, x: 7, z: 7, scaleDelta: -0.14 },
+      { id: 'lmo-3', name: pick(2).name, imageUrl: pick(2).imageUrl, x: -14, z: -18, scaleDelta: 0.18 },
     ];
   }, []);
 
@@ -305,38 +344,42 @@ export function PuzzleTundraScene() {
 
   const shardRefs = useRef<Record<string, THREE.Group | null>>({});
 
+  // Reset player position and local collectible tracking whenever advancing to a new Tundra level
+  useEffect(() => {
+    setCollectedShardIds([]);
+    setCollectedLmoIds([]);
+    const sy = getTundraHeight(0, 6);
+    playerPos.current.set(0, sy, 6);
+    playerVel.current.set(0, 0, 0);
+    airHeightRef.current = 0;
+  }, [tundraLevel]);
+
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
     const k = keys.current;
-    const isDash = k['ShiftLeft'] || k['ShiftRight'];
-    const moveSpeed = (isDash ? 14 : 9.2) / Math.max(0.85, bearWidth * 0.72);
+    const isDash = Boolean(k['ShiftLeft'] || k['ShiftRight']);
+    const moveSpeed = (9.6 * gait.speedMult * (isDash ? gait.dashMult : 1.0)) / Math.max(0.85, cubeScale * 0.78);
 
     if (portalRef.current) {
       portalRef.current.rotation.z = t * (gateUnlocked ? 1.8 : 0.35);
     }
 
-    const fwd = new THREE.Vector3();
-    camera.getWorldDirection(fwd);
-    fwd.y = 0;
-    if (fwd.lengthSq() > 0.0001) fwd.normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    camera.getWorldDirection(scratch.fwd);
+    scratch.fwd.y = 0;
+    if (scratch.fwd.lengthSq() > 0.0001) scratch.fwd.normalize();
+    scratch.right.crossVectors(scratch.fwd, scratch.up).normalize();
 
-    const move = new THREE.Vector3();
-    if (k['KeyW'] || k['ArrowUp']) move.add(fwd);
-    if (k['KeyS'] || k['ArrowDown']) move.sub(fwd);
-    if (k['KeyD'] || k['ArrowRight']) move.add(right);
-    if (k['KeyA'] || k['ArrowLeft']) move.sub(right);
+    scratch.move.set(0, 0, 0);
+    if (k['KeyW'] || k['ArrowUp']) scratch.move.add(scratch.fwd);
+    if (k['KeyS'] || k['ArrowDown']) scratch.move.sub(scratch.fwd);
+    if (k['KeyD'] || k['ArrowRight']) scratch.move.add(scratch.right);
+    if (k['KeyA'] || k['ArrowLeft']) scratch.move.sub(scratch.right);
 
-    if (move.lengthSq() > 0.001) {
-      move.normalize();
-      playerVel.current.x = THREE.MathUtils.lerp(playerVel.current.x, move.x * moveSpeed, 0.22);
-      playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, move.z * moveSpeed, 0.22);
-      const targetYaw = Math.atan2(move.x, move.z);
-      let diff = targetYaw - playerYaw.current;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      playerYaw.current += diff * 0.22;
+    if (scratch.move.lengthSq() > 0.001) {
+      scratch.move.normalize();
+      playerVel.current.x = THREE.MathUtils.lerp(playerVel.current.x, scratch.move.x * moveSpeed, 0.22);
+      playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, scratch.move.z * moveSpeed, 0.22);
     } else {
       playerVel.current.x = THREE.MathUtils.lerp(playerVel.current.x, 0, 0.18);
       playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, 0, 0.18);
@@ -346,39 +389,65 @@ export function PuzzleTundraScene() {
     const nextZ = Math.max(-36, Math.min(20, playerPos.current.z + playerVel.current.z * dt));
     const groundY = getTundraHeight(nextX, nextZ);
 
-    if (k['Space'] && playerPos.current.y <= groundY + 0.05) {
-      playerVel.current.y = 9.5;
-      audioEngine.playNote('C5', '16n');
+    const grounded = playerPos.current.y <= groundY + 0.08 && playerVel.current.y <= 0.1;
+    if (grounded) {
+      coyoteTimer.current = 0.11;
+      airJumpsUsed.current = 0;
+    } else {
+      coyoteTimer.current = Math.max(0, coyoteTimer.current - dt);
     }
-    playerVel.current.y -= 26 * dt;
+
+    if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
+    const wantsJump = jumpQueued.current > 0 || (k['Space'] && grounded);
+    if (wantsJump) {
+      if (coyoteTimer.current > 0) {
+        playerVel.current.y = 12.2 * gait.jumpMult;
+        coyoteTimer.current = 0;
+        jumpQueued.current = 0;
+        audioEngine.playNote('E5', '16n');
+      } else if (gait.canDoubleJump && airJumpsUsed.current < 1 && jumpQueued.current > 0) {
+        playerVel.current.y = 11.4 * gait.jumpMult;
+        airJumpsUsed.current += 1;
+        jumpQueued.current = 0;
+        audioEngine.playNote('A5', '16n');
+      }
+    }
+    playerVel.current.y -= 28 * dt;
 
     playerPos.current.x = nextX;
     playerPos.current.z = nextZ;
     playerPos.current.y += playerVel.current.y * dt;
 
-    if (playerPos.current.y < groundY) {
+    if (playerPos.current.y <= groundY) {
+      if (wasAirborne.current) {
+        addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, 1.3 * cubeScale * gait.reachMult);
+      }
       playerPos.current.y = groundY;
       playerVel.current.y = 0;
+      wasAirborne.current = false;
+    } else if (playerPos.current.y > groundY + 0.25) {
+      wasAirborne.current = true;
     }
 
+    airHeightRef.current = Math.max(0, playerPos.current.y - groundY);
     const planarSpeed = Math.hypot(playerVel.current.x, playerVel.current.z);
-    speedRef.current = planarSpeed;
+    isDashingRef.current = isDash && planarSpeed > 2.2;
 
     if (playerGroup.current) {
-      playerGroup.current.position.copy(playerPos.current);
-      playerGroup.current.rotation.y = playerYaw.current;
+      playerGroup.current.position.set(playerPos.current.x, groundY, playerPos.current.z);
     }
 
     splatterTimer.current -= dt;
     if (planarSpeed > 1.8 && splatterTimer.current <= 0 && playerPos.current.y < groundY + 0.2) {
-      splatterTimer.current = 0.2;
-      addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, 0.65 + bearWidth * 0.2);
+      splatterTimer.current = 0.24;
+      addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, (0.65 + cubeScale * 0.25) * gait.reachMult);
     }
 
-    // Heroic chase camera following terrain elevation smoothly
-    const desiredCam = new THREE.Vector3(playerPos.current.x, playerPos.current.y + 8.4, playerPos.current.z + 14.2);
-    camera.position.lerp(desiredCam, 0.08);
-    camera.lookAt(playerPos.current.x, playerPos.current.y + 2.4, playerPos.current.z - 4.0);
+    // Heroic chase camera adapting distance slightly as your Cubivore body grows!
+    const camPull = bodyBlocks.length > 3 ? 2.4 : bodyBlocks.length > 1 ? 1.2 : 0;
+    scratch.desiredCam.set(playerPos.current.x, playerPos.current.y + 7.2 + camPull * 0.6, playerPos.current.z + 12.8 + camPull);
+    camera.position.lerp(scratch.desiredCam, 0.08);
+    camera.lookAt(playerPos.current.x, playerPos.current.y + 1.6, playerPos.current.z - 3.5);
 
     let foundZoneId: string | null = null;
     for (const z of zones) {
@@ -394,6 +463,7 @@ export function PuzzleTundraScene() {
       if (!foundZoneId) audioEngine.stopAll();
     }
 
+    const pickupReach = 1.95 * gait.reachMult;
     for (const sh of shards) {
       const grp = shardRefs.current[sh.id];
       if (grp) {
@@ -402,7 +472,7 @@ export function PuzzleTundraScene() {
       }
       if (!collectedShardIds.includes(sh.id)) {
         const d = Math.hypot(playerPos.current.x - sh.x, playerPos.current.z - sh.z);
-        if (d < 1.95) {
+        if (d < pickupReach) {
           setCollectedShardIds((prev) => (prev.includes(sh.id) ? prev : [...prev, sh.id]));
           collectShard(sh.zoneId);
           audioEngine.playShardPickup(sh.noteIndex + collectedShardIds.length);
@@ -414,9 +484,9 @@ export function PuzzleTundraScene() {
     for (const lf of lmoFinds) {
       if (!collectedLmoIds.includes(lf.id)) {
         const d = Math.hypot(playerPos.current.x - lf.x, playerPos.current.z - lf.z);
-        if (d < 1.95) {
+        if (d < pickupReach) {
           setCollectedLmoIds((prev) => (prev.includes(lf.id) ? prev : [...prev, lf.id]));
-          collectLmoPickup(lf.wDelta, lf.hDelta);
+          collectLmoPickup(lf.scaleDelta);
           audioEngine.playBounce();
           addSplatter(lf.x, lf.z, '#facc15', 2.4);
         }
@@ -427,7 +497,7 @@ export function PuzzleTundraScene() {
     if (pillarCd.current <= 0 && !gateUnlocked) {
       for (const p of echoPillars) {
         const d = Math.hypot(playerPos.current.x - p.x, playerPos.current.z - p.z);
-        if (d < 2.2) {
+        if (d < 2.2 * gait.reachMult) {
           pillarCd.current = 0.85;
           const result = pressEchoPillar(p.idx);
           if (result === 'unlocked') audioEngine.playGateOpen();
@@ -439,16 +509,26 @@ export function PuzzleTundraScene() {
       }
     }
 
-    // Judge Phillip Stenogra-Mech Boss encounter atop the north ridge
+    // Step through the open Aurora Portal to Level Up & attach a new Bear Cube!
+    if (portalCd.current > 0) portalCd.current -= dt;
+    if (gateUnlocked && portalCd.current <= 0) {
+      const pd = Math.hypot(playerPos.current.x, playerPos.current.z + 35);
+      if (pd < 3.6) {
+        portalCd.current = 3.0;
+        audioEngine.playGateOpen();
+        advanceTundraLevel();
+      }
+    }
+
+    // Phillip, the Bear (Stenogra-Mech) Boss encounter atop the north ridge
     if (bossCd.current > 0) bossCd.current -= dt;
     if (bossGroupRef.current && !bossDefeated) {
       const bx = Math.sin(t * 0.7) * 5.2;
       const bz = -23.5 + Math.cos(t * 0.5) * 1.4;
-      const by = getTundraHeight(bx, bz) + Math.abs(Math.sin(t * 2.2)) * 0.35;
+      const by = getTundraHeight(bx, bz);
       bossGroupRef.current.position.set(bx, by, bz);
-      bossGroupRef.current.rotation.y = Math.sin(t * 0.7) * 0.45;
       const d = Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz);
-      if (d < 3.0 && bossCd.current <= 0) {
+      if (d < 3.0 * gait.reachMult && bossCd.current <= 0) {
         bossCd.current = 1.6;
         hitBoss();
         audioEngine.playGateOpen();
@@ -469,7 +549,7 @@ export function PuzzleTundraScene() {
       <AuroraCurtains />
       <MountainRing radius={70} count={24} baseColor={biomeColors.mBase} snowColor={biomeColors.mSnow} minH={16} maxH={34} />
 
-      <Environment resolution={128} frames={1}>
+      <Environment resolution={64} frames={1}>
         <Lightformer intensity={2.0} color="#67e8f9" position={[0, 18, -28]} scale={[40, 10, 1]} />
         <Lightformer intensity={1.8} color="#c084fc" position={[-20, 15, -18]} scale={[24, 10, 1]} />
         <Lightformer intensity={1.3} color="#fff7ed" position={[18, 22, 16]} scale={[20, 12, 1]} />
@@ -481,7 +561,7 @@ export function PuzzleTundraScene() {
         intensity={1.7}
         color="#fef3c7"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-38}
         shadow-camera-right={38}
         shadow-camera-top={38}
@@ -491,7 +571,7 @@ export function PuzzleTundraScene() {
       <pointLight position={[13, 6, -4]} intensity={2.2} distance={26} color="#f59e0b" />
       <pointLight position={[-14, 6, -6]} intensity={2.2} distance={26} color="#22d3ee" />
 
-      <Sparkles count={150} scale={[76, 20, 72]} position={[0, 9, -8]} size={2.8} speed={0.45} color="#f0f9ff" opacity={0.8} />
+      <Sparkles count={110} scale={[76, 20, 72]} position={[0, 9, -8]} size={2.8} speed={0.45} color="#f0f9ff" opacity={0.75} />
 
       {/* Rolling Displaced 3D Tundra Terrain with Vertex-Colored Elevation */}
       <mesh geometry={terrainGeo} receiveShadow>
@@ -520,28 +600,23 @@ export function PuzzleTundraScene() {
 
       {/* Sculpted Frost Cavern Awakening Arch behind the player */}
       <group position={[0, cavernY, 24]}>
-        <mesh position={[-7.2, 3.6, 0]} castShadow>
+        <mesh position={[-7.2, 3.6, 0]}>
           <dodecahedronGeometry args={[3.4, 0]} />
           <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <mesh position={[7.2, 3.6, 0]} castShadow>
+        <mesh position={[7.2, 3.6, 0]}>
           <dodecahedronGeometry args={[3.4, 0]} />
           <meshStandardMaterial color="#334155" roughness={0.88} flatShading />
         </mesh>
-        <mesh position={[0, 6.8, -0.5]} castShadow>
+        <mesh position={[0, 6.8, -0.5]}>
           <dodecahedronGeometry args={[3.6, 0]} />
           <meshStandardMaterial color="#475569" roughness={0.85} flatShading />
         </mesh>
         <pointLight position={[0, 3.2, -2]} intensity={2.4} distance={16} color="#fde68a" />
       </group>
 
-      {/* Reactive Color-Bleeding Footprints seated on terrain height */}
-      {splatters.map((sp) => (
-        <mesh key={sp.id} position={[sp.x, getTundraHeight(sp.x, sp.z) + 0.06, sp.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[sp.radius, 18]} />
-          <meshBasicMaterial color={sp.color} transparent opacity={0.36} depthWrite={false} />
-        </mesh>
-      ))}
+      {/* Isolated Reactive Color-Bleeding Footprints (zero scene re-renders!) */}
+      <TundraSplatterLayer />
 
       {/* Spatial Multi-Song Zone Rings lifted gently above local elevation */}
       {zones.map((z) => {
@@ -694,35 +769,35 @@ export function PuzzleTundraScene() {
       {/* Multi-Tier Snow-Laden Tundra Pines grounded on foothills */}
       {trees.map(([x, y, z, s], i) => (
         <group key={i} position={[x, y, z]} scale={[s, s, s]}>
-          <mesh position={[0, 1.2, 0]} castShadow>
-            <cylinderGeometry args={[0.26, 0.38, 2.4, 8]} />
+          <mesh position={[0, 1.2, 0]}>
+            <cylinderGeometry args={[0.26, 0.38, 2.4, 7]} />
             <meshStandardMaterial color="#78350f" roughness={0.92} />
           </mesh>
-          <mesh position={[0, 2.8, 0]} castShadow>
-            <coneGeometry args={[2.2, 2.8, 8]} />
+          <mesh position={[0, 2.8, 0]}>
+            <coneGeometry args={[2.2, 2.8, 7]} />
             <meshStandardMaterial color={i % 2 === 0 ? '#0f766e' : '#115e59'} roughness={0.85} flatShading />
           </mesh>
-          <mesh position={[0, 4.3, 0]} castShadow>
-            <coneGeometry args={[1.65, 2.5, 8]} />
+          <mesh position={[0, 4.3, 0]}>
+            <coneGeometry args={[1.65, 2.5, 7]} />
             <meshStandardMaterial color="#0d9488" roughness={0.82} flatShading />
           </mesh>
-          <mesh position={[0, 5.55, 0]} castShadow>
-            <coneGeometry args={[1.1, 2.0, 8]} />
+          <mesh position={[0, 5.55, 0]}>
+            <coneGeometry args={[1.1, 2.0, 7]} />
             <meshStandardMaterial color="#e0f2fe" roughness={0.76} flatShading />
           </mesh>
         </group>
       ))}
 
-      {/* Judge Phillip Stenogra-Mech Boss (North Ridge Showdown) — #18 is a regular bear (#118 is her Legacy bear) */}
+      {/* Phillip, the Bear (Stenogra-Mech) Boss (North Ridge Showdown) — #18 is a regular bear (#118 is her Legacy bear) */}
       {!bossDefeated && (
-        <group ref={bossGroupRef} position={[0, getTundraHeight(0, -23.5), -23.5]} scale={[1.28, 1.28, 1.28]}>
+        <group ref={bossGroupRef} position={[0, getTundraHeight(0, -23.5), -23.5]}>
           <BearCharacter
             imageUrl={bossBear.imageUrl}
-            palette={{ primary: '#64748b', secondary: '#e2e8f0', accent: '#f59e0b', glow: '#fbbf24' }}
-            archetype="villain"
+            palette={BOSS_PALETTE}
             materialMode="metal"
+            scale={1.35}
             isLegacy={false}
-            speedRef={bossSpeedRef}
+            autoHop={BOSS_HOP}
           />
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.14, 0]}>
             <ringGeometry args={[2.1, 2.65, 32]} />
@@ -731,7 +806,7 @@ export function PuzzleTundraScene() {
           {Array.from({ length: bossHp }).map((_, i) => {
             const ang = (i / Math.max(1, bossHp)) * Math.PI * 2;
             return (
-              <mesh key={i} position={[Math.cos(ang) * 2.2, 4.2, Math.sin(ang) * 2.2]}>
+              <mesh key={i} position={[Math.cos(ang) * 2.4, 4.2, Math.sin(ang) * 2.4]}>
                 <octahedronGeometry args={[0.42, 0]} />
                 <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.2} />
               </mesh>
@@ -765,21 +840,18 @@ export function PuzzleTundraScene() {
         );
       })}
 
-      {/* Playable Bear */}
+      {/* Playable Cubivore Bear Creature */}
       <group ref={playerGroup} position={[0, startY, 6]}>
         <BearCharacter
           imageUrl={selectedBear.imageUrl}
           palette={palette}
-          archetype={archetype}
-          materialMode={bodyMaterial}
-          width={bearWidth}
-          height={bearHeight}
+          materialMode={cubeMaterial}
+          scale={cubeScale}
           isAnimated={selectedBear.isAnimated}
           isLegacy={selectedBear.isLegacy}
-          hasHat={selectedBear.hasHat}
-          hasGlasses={selectedBear.hasGlasses}
-          hasGoatee={selectedBear.hasGoatee}
-          speedRef={speedRef}
+          bodyBlocks={bodyBlocks}
+          airHeightRef={airHeightRef}
+          isDashingRef={isDashingRef}
         />
       </group>
     </group>

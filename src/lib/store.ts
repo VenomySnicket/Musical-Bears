@@ -1,18 +1,25 @@
 import { create } from 'zustand';
 import catalogData from '../data/liveCatalog.json';
 import type {
+  BbfCameraView,
   BbfFormat,
   BbfObstacle,
   BbfRole,
   BbfTeamId,
   BearPalette,
-  BodyArchetype,
-  BodyMaterial,
   CatalogItem,
+  CubeMaterial,
   GameMode,
   SongZone,
 } from '../types';
 import { LEGACY_ONLY_MATERIALS } from '../types';
+import {
+  getCubivoreGait,
+  getLevelConfig,
+  NEXT_SLOT_ORDER,
+  type CubivoreBlock,
+  type CubivoreSlot,
+} from './cubivore';
 
 export const CATALOG = {
   bears: catalogData.bears as CatalogItem[],
@@ -86,25 +93,32 @@ interface GameState {
   mode: GameMode;
   setMode: (mode: GameMode) => void;
 
-  // Selected bear & customization
+  // Selected core bear, Cubivore multi-bear body & cube customization
   selectedBear: CatalogItem;
   selectBear: (bear: CatalogItem) => void;
   palette: BearPalette;
   setPalette: (palette: BearPalette) => void;
 
-  archetype: BodyArchetype;
-  setArchetype: (a: BodyArchetype) => void;
-  bodyMaterial: BodyMaterial;
-  setBodyMaterial: (m: BodyMaterial) => void;
-  bearWidth: number;
-  bearHeight: number;
-  setBearScale: (w: number, h: number) => void;
+  cubeMaterial: CubeMaterial;
+  setCubeMaterial: (m: CubeMaterial) => void;
+  cubeScale: number;
+  setCubeScale: (s: number) => void;
 
-  // Battle Bear Flag wheelchair tactical option
-  useWheelchair: boolean;
-  setUseWheelchair: (v: boolean) => void;
+  bodyBlocks: CubivoreBlock[];
+  attachBodyBear: (slot: CubivoreSlot, bear: CatalogItem, material?: CubeMaterial) => void;
+  removeBodyBear: (slot: CubivoreSlot) => void;
+  setBodyBlockMaterial: (slot: CubivoreSlot, material: CubeMaterial) => void;
+  tundraLevel: number;
+  levelCleared: boolean;
+  showEvolution: boolean;
+  setShowEvolution: (v: boolean) => void;
+  advanceTundraLevel: () => void;
+
+  // Battle Bear Flag ranked/custom obstacles & camera zoom
   bbfRanked: boolean;
   setBbfRanked: (v: boolean) => void;
+  bbfCameraView: BbfCameraView;
+  setBbfCameraView: (v: BbfCameraView) => void;
   bbfObstacles: BbfObstacle[];
   addBbfObstacle: (obs: Omit<BbfObstacle, 'id'>) => void;
   clearBbfObstacles: () => void;
@@ -134,7 +148,7 @@ interface GameState {
 
   // Tundra gameplay
   lmoPickupsCollected: number;
-  collectLmoPickup: (widthDelta: number, heightDelta: number) => void;
+  collectLmoPickup: (scaleDelta: number) => void;
   shirleysBonked: number;
   bonkShirley: () => void;
   toast: string | null;
@@ -156,8 +170,6 @@ interface GameState {
   setBbfAllianceUnion: (a: null | 'The Paw' | 'The Claw') => void;
   bbfWinner: null | BbfTeamId;
   setBbfWinner: (t: null | BbfTeamId) => void;
-  wheelchairSurging: boolean;
-  setWheelchairSurging: (v: boolean) => void;
   bbfTheme: 'turf' | 'ice' | 'clay' | 'neon';
   setBbfTheme: (t: 'turf' | 'ice' | 'clay' | 'neon') => void;
 
@@ -195,40 +207,110 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   selectedBear: defaultBear,
   selectBear: (bear) => {
-    const currentMat = get().bodyMaterial;
+    const currentMat = get().cubeMaterial;
     const resetMat = !bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(currentMat) ? 'auto' : currentMat;
-    set({ selectedBear: bear, bodyMaterial: resetMat });
+    const nextBlocks = get().bodyBlocks.map((b) =>
+      b.slot === 'core' ? { ...b, bear, material: resetMat } : b
+    );
+    set({ selectedBear: bear, cubeMaterial: resetMat, bodyBlocks: nextBlocks });
   },
   palette: { primary: '#64748b', secondary: '#cbd5e1', accent: '#38bdf8', glow: '#f59e0b' },
   setPalette: (palette) => set({ palette }),
 
-  archetype: 'normal',
-  setArchetype: (archetype) => set({ archetype }),
-  bodyMaterial: 'auto',
-  setBodyMaterial: (bodyMaterial) => {
+  cubeMaterial: 'auto',
+  setCubeMaterial: (cubeMaterial) => {
     const bear = get().selectedBear;
-    if (!bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(bodyMaterial)) {
-      get().setToast('Gold, Silver, Gemstone, Nebula & Watercolor are reserved for Legacy bears!');
+    if (!bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(cubeMaterial)) {
+      get().setToast('Gold, Silver, Gemstone, Nebula & Watercolor borders are reserved for Legacy bears!');
       return;
     }
-    set({ bodyMaterial });
+    const nextBlocks = get().bodyBlocks.map((b) =>
+      b.slot === 'core' ? { ...b, material: cubeMaterial } : b
+    );
+    set({ cubeMaterial, bodyBlocks: nextBlocks });
   },
-  bearWidth: 1.0,
-  bearHeight: 1.0,
-  setBearScale: (bearWidth, bearHeight) =>
+  cubeScale: 1.0,
+  setCubeScale: (cubeScale) =>
     set({
-      bearWidth: Math.max(0.68, Math.min(1.55, bearWidth)),
-      bearHeight: Math.max(0.68, Math.min(1.55, bearHeight)),
+      cubeScale: Math.max(0.7, Math.min(1.55, cubeScale)),
     }),
 
-  useWheelchair: false,
-  setUseWheelchair: (useWheelchair) => set({ useWheelchair }),
+  bodyBlocks: [{ slot: 'core', bear: defaultBear, material: 'auto' }],
+  attachBodyBear: (slot, bear, material) => {
+    const prev = get().bodyBlocks;
+    const existing = prev.find((b) => b.slot === slot);
+    let chosenMat: CubeMaterial = material ?? existing?.material ?? (bear.isLegacy ? 'gold' : 'wood');
+    if (!bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(chosenMat)) {
+      chosenMat = 'auto';
+    }
+    const nextBlocks = existing
+      ? prev.map((b) => (b.slot === slot ? { slot, bear, material: chosenMat } : b))
+      : [...prev, { slot, bear, material: chosenMat }];
+    const gait = getCubivoreGait(nextBlocks);
+    if (slot === 'core') {
+      set({ bodyBlocks: nextBlocks, selectedBear: bear, cubeMaterial: chosenMat });
+    } else {
+      set({ bodyBlocks: nextBlocks });
+    }
+    get().setToast(`${existing ? 'Updated' : 'Attached'} ${bear.name} (${slot}) → ${gait.name}!`);
+  },
+  removeBodyBear: (slot) => {
+    if (slot === 'core') return;
+    const nextBlocks = get().bodyBlocks.filter((b) => b.slot !== slot);
+    const gait = getCubivoreGait(nextBlocks);
+    set({ bodyBlocks: nextBlocks });
+    get().setToast(`Detached ${slot} bear → ${gait.name}`);
+  },
+  setBodyBlockMaterial: (slot, material) => {
+    const target = get().bodyBlocks.find((b) => b.slot === slot);
+    if (!target) return;
+    if (!target.bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(material)) {
+      get().setToast('Gold, Silver, Gemstone, Nebula & Watercolor borders are reserved for Legacy bears!');
+      return;
+    }
+    const nextBlocks = get().bodyBlocks.map((b) => (b.slot === slot ? { ...b, material } : b));
+    if (slot === 'core') {
+      set({ bodyBlocks: nextBlocks, cubeMaterial: material });
+    } else {
+      set({ bodyBlocks: nextBlocks });
+    }
+  },
+  tundraLevel: 1,
+  levelCleared: false,
+  showEvolution: false,
+  setShowEvolution: (showEvolution) => set({ showEvolution }),
+  advanceTundraLevel: () => {
+    const nextLevel = get().tundraLevel + 1;
+    const cfg = getLevelConfig(nextLevel);
+    const hasOpenSlot = NEXT_SLOT_ORDER.some((sl) => !get().bodyBlocks.some((b) => b.slot === sl));
+    set({
+      tundraLevel: nextLevel,
+      tundraBiome: cfg.biome,
+      levelCleared: false,
+      echoProgress: 0,
+      gateUnlocked: false,
+      bossHp: 3,
+      bossDefeated: false,
+      zones: INITIAL_ZONES.map((z) => ({ ...z, shardCount: 0, collected: false })),
+      showEvolution: hasOpenSlot,
+    });
+    get().setToast(
+      hasOpenSlot
+        ? `Entered ${cfg.name}! Choose a new Bear Cube to attach to your body!`
+        : `Entered ${cfg.name}! Full 6-Bear Apex Colossus ready!`
+    );
+  },
+
   bbfRanked: true,
   setBbfRanked: (bbfRanked) => set({ bbfRanked }),
+  bbfCameraView: 'wide',
+  setBbfCameraView: (bbfCameraView) => set({ bbfCameraView }),
   bbfObstacles: [
-    { id: 'obs-1', kind: 'pillar', x: -8, z: 5, color: '#38bdf8' },
-    { id: 'obs-2', kind: 'bounce', x: 8, z: -5, color: '#22c55e' },
-    { id: 'obs-3', kind: 'wall', x: -11, z: -8, color: '#f59e0b' },
+    { id: 'obs-1', kind: 'pillar', x: -42, z: 34, color: '#38bdf8' },
+    { id: 'obs-2', kind: 'bounce', x: 42, z: -34, color: '#22c55e' },
+    { id: 'obs-3', kind: 'wall', x: -56, z: -40, color: '#f59e0b' },
+    { id: 'obs-4', kind: 'bounce', x: -48, z: 54, color: '#38bdf8' },
+    { id: 'obs-5', kind: 'pillar', x: 56, z: 40, color: '#e879f9' },
   ],
   addBbfObstacle: (obs) =>
     set((s) => ({
@@ -280,8 +362,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (echoSequence[echoProgress] === index) {
       const next = echoProgress + 1;
       if (next >= echoSequence.length) {
-        set({ echoProgress: next, gateUnlocked: true });
-        get().setToast('Echo Lock solved! Aurora Gate is open!');
+        set({ echoProgress: next, gateUnlocked: true, levelCleared: true });
+        get().setToast('Echo Lock solved! Enter the Aurora Portal to Level Up & attach a new Bear!');
         return 'unlocked';
       }
       set({ echoProgress: next });
@@ -292,11 +374,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   lmoPickupsCollected: 0,
-  collectLmoPickup: (widthDelta, heightDelta) => {
+  collectLmoPickup: (scaleDelta) => {
     const s = get();
-    s.setBearScale(s.bearWidth + widthDelta, s.bearHeight + heightDelta);
+    s.setCubeScale(s.cubeScale + scaleDelta);
     set({ lmoPickupsCollected: s.lmoPickupsCollected + 1 });
-    s.setToast('LMO Ownership Find! Bear proportions morphed!');
+    s.setToast('LMO Ownership Find! Bear cube size morphed!');
   },
   shirleysBonked: 0,
   bonkShirley: () => {
@@ -347,8 +429,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   setBbfAllianceUnion: (bbfAllianceUnion) => set({ bbfAllianceUnion }),
   bbfWinner: null,
   setBbfWinner: (bbfWinner) => set({ bbfWinner }),
-  wheelchairSurging: false,
-  setWheelchairSurging: (wheelchairSurging) => set({ wheelchairSurging }),
   bbfTheme: 'turf',
   setBbfTheme: (bbfTheme) => set({ bbfTheme }),
 
@@ -362,8 +442,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (bossDefeated) return;
     const next = Math.max(0, bossHp - 1);
     if (next === 0) {
-      set({ bossHp: 0, bossDefeated: true });
-      get().setToast('Judge Phillip Stenogra-Mech defeated! Boss Patch unlocked in Merch!');
+      set({ bossHp: 0, bossDefeated: true, levelCleared: true, gateUnlocked: true });
+      get().setToast('Phillip, the Bear defeated! Aurora Portal open — Level Up & attach a new Bear!');
     } else {
       set({ bossHp: next });
       get().setToast(`BOSS HIT! ${next} core(s) left!`);
