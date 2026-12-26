@@ -25,31 +25,33 @@ export interface MaterialTextureSet {
   bumpMap: THREE.CanvasTexture;
 }
 
+/** High-craft 1024×1024 painted snowfield with wind-carved sastrugi ridges & frost glints. */
 export function createPaintedSnowSet(): MaterialTextureSet {
-  const s = 512;
+  const s = 1024;
   const map = finalizeTexture(
     makeCanvas(s, (ctx, sz) => {
       const grad = ctx.createLinearGradient(0, 0, sz, sz);
       grad.addColorStop(0, '#dbeafe');
-      grad.addColorStop(0.35, '#eff6ff');
-      grad.addColorStop(0.7, '#e0f2fe');
+      grad.addColorStop(0.32, '#f1f5f9');
+      grad.addColorStop(0.65, '#e0f2fe');
       grad.addColorStop(1, '#dbeafe');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, sz, sz);
 
-      // Wind-swept painterly snowdrifts
-      for (let i = 0; i < 650; i++) {
+      // Sweeping sastrugi wind-carved snow ribbons
+      for (let i = 0; i < 1100; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
-        const w = 22 + Math.random() * 88;
-        const h = 5 + Math.random() * 18;
+        const w = 36 + Math.random() * 145;
+        const h = 6 + Math.random() * 24;
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(-0.18 + (Math.random() - 0.5) * 0.22);
+        ctx.rotate(-0.2 + (Math.random() - 0.5) * 0.24);
         const palette = [
-          'rgba(255,255,255,0.58)',
-          'rgba(186,230,253,0.28)',
-          'rgba(199,210,254,0.22)',
+          'rgba(255,255,255,0.62)',
+          'rgba(186,230,253,0.32)',
+          'rgba(199,210,254,0.24)',
+          'rgba(224,242,254,0.42)',
           'rgba(254,243,199,0.16)',
         ];
         ctx.fillStyle = palette[i % palette.length];
@@ -59,20 +61,31 @@ export function createPaintedSnowSet(): MaterialTextureSet {
         ctx.restore();
       }
 
-      // Fine sparkle speckles
-      for (let i = 0; i < 480; i++) {
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(125,211,252,0.45)';
-        ctx.fillRect(Math.random() * sz, Math.random() * sz, 2, 2);
+      // Soft shadowed snow-drift creases
+      ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 90; i++) {
+        const x = Math.random() * sz;
+        const y = Math.random() * sz;
+        const len = 60 + Math.random() * 140;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 10, x + len, y + 6);
+        ctx.stroke();
       }
 
-      // Subtle artistic cross-hatch grain
-      ctx.strokeStyle = 'rgba(100,116,139,0.06)';
-      ctx.lineWidth = 1;
-      for (let i = -sz; i < sz * 2; i += 14) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i + sz, sz);
-        ctx.stroke();
+      // Crisp ice-crystal sparkle glints
+      for (let i = 0; i < 1100; i++) {
+        ctx.fillStyle =
+          i % 4 === 0
+            ? 'rgba(255,255,255,0.95)'
+            : i % 4 === 1
+            ? 'rgba(125,211,252,0.55)'
+            : 'rgba(240,249,255,0.72)';
+        const px = Math.random() * sz;
+        const py = Math.random() * sz;
+        const d = i % 9 === 0 ? 3 : 2;
+        ctx.fillRect(px, py, d, d);
       }
     }),
     7,
@@ -81,20 +94,26 @@ export function createPaintedSnowSet(): MaterialTextureSet {
   );
 
   const bumpMap = finalizeTexture(
-    makeCanvas(256, (ctx, sz) => {
+    makeCanvas(512, (ctx, sz) => {
       ctx.fillStyle = '#808080';
       ctx.fillRect(0, 0, sz, sz);
-      for (let i = 0; i < 360; i++) {
+      // Directional snow-drift relief
+      for (let i = 0; i < 520; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
-        const r = 12 + Math.random() * 28;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.32)' : 'rgba(0,0,0,0.22)');
+        const rx = 18 + Math.random() * 52;
+        const ry = 6 + Math.random() * 16;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-0.2);
+        const g = ctx.createRadialGradient(0, 0, 1, 0, 0, rx);
+        g.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.34)' : 'rgba(15,23,42,0.24)');
         g.addColorStop(1, 'rgba(128,128,128,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
     }),
     7,
@@ -105,24 +124,31 @@ export function createPaintedSnowSet(): MaterialTextureSet {
   return { map, bumpMap };
 }
 
+/** Crisp 2048×2048 regulation 100×100 yd Battle Bear Flag stadium pitch with corner crests & yard hash marks. */
 export function createChampionshipFieldSet(): MaterialTextureSet {
-  const s = 1024;
+  const s = 2048;
   const map = finalizeTexture(
     makeCanvas(s, (ctx, sz) => {
       // Base rich stadium emerald
-      ctx.fillStyle = '#1d6f42';
+      ctx.fillStyle = '#19693d';
       ctx.fillRect(0, 0, sz, sz);
 
       // Alternating mowed turf stripes (20 strips = every 5 yards across the 100-yd field)
       const stripes = 20;
       const stripeW = sz / stripes;
       for (let i = 0; i < stripes; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#228b4f' : '#186a3b';
+        ctx.fillStyle = i % 2 === 0 ? '#238c50' : '#186d3d';
         ctx.fillRect(i * stripeW, 0, stripeW, sz);
       }
 
-      // Soft painterly grass strokes
-      for (let i = 0; i < 2400; i++) {
+      // Subtle perpendicular cross-mow sheen for authentic stadium checker texture
+      for (let j = 0; j < stripes; j++) {
+        ctx.fillStyle = j % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.04)';
+        ctx.fillRect(0, j * stripeW, sz, stripeW);
+      }
+
+      // Fine painterly grass grain
+      for (let i = 0; i < 6000; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
         ctx.fillStyle =
@@ -131,15 +157,15 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
             : i % 3 === 1
             ? 'rgba(20,83,45,0.22)'
             : 'rgba(253,224,71,0.06)';
-        ctx.fillRect(x, y, 3, 14 + Math.random() * 14);
+        ctx.fillRect(x, y, 4, 16 + Math.random() * 18);
       }
 
-      const pad = 20;
+      const pad = 42;
       const play = sz - pad * 2;
 
-      // Subtle 10-yard grid lines across the full 100×100 yd stadium so players feel the huge scale
-      ctx.strokeStyle = 'rgba(248,250,252,0.18)';
-      ctx.lineWidth = 2;
+      // Subtle 10-yard grid lines across the full 100×100 yd stadium
+      ctx.strokeStyle = 'rgba(248,250,252,0.22)';
+      ctx.lineWidth = 4;
       for (let i = 1; i < 10; i++) {
         const p = pad + (play * i) / 10;
         ctx.beginPath();
@@ -150,54 +176,101 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
         ctx.stroke();
       }
 
+      // 5-yard perimeter hash ticks
+      ctx.strokeStyle = 'rgba(248,250,252,0.45)';
+      ctx.lineWidth = 3;
+      for (let i = 1; i < 20; i++) {
+        const p = pad + (play * i) / 20;
+        ctx.beginPath();
+        ctx.moveTo(p, pad);
+        ctx.lineTo(p, pad + 20);
+        ctx.moveTo(p, sz - pad);
+        ctx.lineTo(p, sz - pad - 20);
+        ctx.moveTo(pad, p);
+        ctx.lineTo(pad + 20, p);
+        ctx.moveTo(sz - pad, p);
+        ctx.lineTo(sz - pad - 20, p);
+        ctx.stroke();
+      }
+
       // Crisp outer regulation 100×100 yd touchline
-      ctx.strokeStyle = 'rgba(248,250,252,0.9)';
-      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(248,250,252,0.92)';
+      ctx.lineWidth = 14;
       ctx.strokeRect(pad, pad, play, play);
 
       // Alliance dividing line (The Paw West vs The Claw East)
       ctx.beginPath();
       ctx.moveTo(sz / 2, pad);
       ctx.lineTo(sz / 2, sz - pad);
-      ctx.strokeStyle = 'rgba(248,250,252,0.78)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(248,250,252,0.85)';
+      ctx.lineWidth = 10;
       ctx.stroke();
 
       // North/South quadrant dashed chalk line
       ctx.beginPath();
       ctx.moveTo(pad, sz / 2);
       ctx.lineTo(sz - pad, sz / 2);
-      ctx.strokeStyle = 'rgba(248,250,252,0.38)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([16, 14]);
+      ctx.strokeStyle = 'rgba(248,250,252,0.42)';
+      ctx.lineWidth = 7;
+      ctx.setLineDash([28, 24]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 4 Corner Genesis Zone Chalk Boxes (A: SW Blue, B: NW Yellow, C: NE Red, D: SE Purple)
+      // 4 Corner Genesis Zone Chalk Boxes + Bold Team Emblems
       const box = play * 0.18;
       const corners = [
-        { x: pad, y: sz - pad - box, fill: 'rgba(56,189,248,0.22)' },
-        { x: pad, y: pad, fill: 'rgba(250,204,21,0.22)' },
-        { x: sz - pad - box, y: pad, fill: 'rgba(244,63,94,0.22)' },
-        { x: sz - pad - box, y: sz - pad - box, fill: 'rgba(168,85,247,0.22)' },
+        { x: pad, y: sz - pad - box, fill: 'rgba(56,189,248,0.25)', stroke: '#38bdf8', label: 'A' },
+        { x: pad, y: pad, fill: 'rgba(250,204,21,0.25)', stroke: '#facc15', label: 'B' },
+        { x: sz - pad - box, y: pad, fill: 'rgba(244,63,94,0.25)', stroke: '#f43f5e', label: 'C' },
+        { x: sz - pad - box, y: sz - pad - box, fill: 'rgba(168,85,247,0.25)', stroke: '#a855f7', label: 'D' },
       ];
       corners.forEach((c) => {
         ctx.fillStyle = c.fill;
         ctx.fillRect(c.x, c.y, box, box);
-        ctx.strokeStyle = 'rgba(248,250,252,0.78)';
-        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(248,250,252,0.85)';
+        ctx.lineWidth = 8;
         ctx.strokeRect(c.x, c.y, box, box);
+
+        // Painted corner emblem letter
+        ctx.save();
+        ctx.font = '900 130px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillText(c.label, c.x + box / 2, c.y + box / 2);
+        ctx.strokeStyle = c.stroke;
+        ctx.lineWidth = 4;
+        ctx.strokeText(c.label, c.x + box / 2, c.y + box / 2);
+        ctx.restore();
       });
 
-      // Concentric Hill Contour Chalk Rings around Union Zone Gazebo
+      // Painted Alliance Midfield Field-Side Stencils
+      ctx.save();
+      ctx.font = '900 72px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(56,189,248,0.24)';
+      ctx.fillText('THE PAW', sz * 0.25, sz * 0.5);
+      ctx.fillStyle = 'rgba(244,63,94,0.24)';
+      ctx.fillText('THE CLAW', sz * 0.75, sz * 0.5);
+      ctx.restore();
+
+      // Concentric Hill Contour Chalk Rings & Golden Union Crest around Center Gazebo
       const cx = sz / 2;
       const cy = sz / 2;
-      [310, 220, 125].forEach((r, idx) => {
+      [620, 440, 260, 175].forEach((r, idx) => {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = idx === 2 ? 'rgba(254,240,138,0.72)' : idx === 1 ? 'rgba(254,240,138,0.42)' : 'rgba(254,240,138,0.24)';
-        ctx.lineWidth = idx === 2 ? 6 : 4;
-        ctx.setLineDash(idx === 2 ? [] : [18, 14]);
+        ctx.strokeStyle =
+          idx === 3
+            ? 'rgba(250,204,21,0.88)'
+            : idx === 2
+            ? 'rgba(254,240,138,0.72)'
+            : idx === 1
+            ? 'rgba(254,240,138,0.42)'
+            : 'rgba(254,240,138,0.24)';
+        ctx.lineWidth = idx >= 2 ? 10 : 7;
+        ctx.setLineDash(idx >= 2 ? [] : [32, 26]);
         ctx.stroke();
       });
       ctx.setLineDash([]);
@@ -211,13 +284,13 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
     makeCanvas(256, (ctx, sz) => {
       ctx.fillStyle = '#808080';
       ctx.fillRect(0, 0, sz, sz);
-      for (let i = 0; i < 1600; i++) {
+      for (let i = 0; i < 2000; i++) {
         ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.28)';
-        ctx.fillRect(Math.random() * sz, Math.random() * sz, 2, 5);
+        ctx.fillRect(Math.random() * sz, Math.random() * sz, 2, 6);
       }
     }),
-    8,
-    5,
+    10,
+    10,
     false
   );
 
@@ -226,29 +299,29 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
 
 export function createShingleRoofTexture(base = '#0369a1', highlight = '#38bdf8'): THREE.CanvasTexture {
   return finalizeTexture(
-    makeCanvas(256, (ctx, sz) => {
+    makeCanvas(512, (ctx, sz) => {
       ctx.fillStyle = base;
       ctx.fillRect(0, 0, sz, sz);
-      const rows = 8;
+      const rows = 10;
       const rowH = sz / rows;
       for (let r = 0; r < rows; r++) {
         const y = r * rowH;
-        const offset = (r % 2) * 16;
-        for (let x = -32; x < sz + 32; x += 32) {
-          ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)';
-          ctx.fillRect(x + offset, y, 30, rowH - 2);
+        const offset = (r % 2) * 24;
+        for (let x = -48; x < sz + 48; x += 48) {
+          ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.14)';
+          ctx.fillRect(x + offset, y, 44, rowH - 3);
           ctx.strokeStyle = highlight;
-          ctx.globalAlpha = 0.28;
-          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.34;
+          ctx.lineWidth = 3;
           ctx.beginPath();
-          ctx.arc(x + offset + 15, y + rowH - 3, 14, 0, Math.PI);
+          ctx.arc(x + offset + 22, y + rowH - 4, 20, 0, Math.PI);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
       }
     }),
-    3,
-    1,
+    4,
+    2,
     true
   );
 }
@@ -264,16 +337,15 @@ export function createNebulaTexture(): THREE.CanvasTexture {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, sz, sz);
 
-      // Swirling nebula ribbons
-      for (let i = 0; i < 40; i++) {
-        ctx.globalAlpha = 0.14;
+      for (let i = 0; i < 48; i++) {
+        ctx.globalAlpha = 0.16;
         ctx.fillStyle = i % 3 === 0 ? '#38bdf8' : i % 3 === 1 ? '#e879f9' : '#fbbf24';
         ctx.beginPath();
         ctx.ellipse(
           Math.random() * sz,
           Math.random() * sz,
-          35 + Math.random() * 80,
-          12 + Math.random() * 24,
+          35 + Math.random() * 85,
+          12 + Math.random() * 26,
           Math.random() * Math.PI,
           0,
           Math.PI * 2
@@ -281,8 +353,8 @@ export function createNebulaTexture(): THREE.CanvasTexture {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      for (let i = 0; i < 240; i++) {
-        ctx.fillStyle = i % 7 === 0 ? '#fde68a' : 'rgba(255,255,255,0.92)';
+      for (let i = 0; i < 280; i++) {
+        ctx.fillStyle = i % 7 === 0 ? '#fde68a' : 'rgba(255,255,255,0.95)';
         ctx.beginPath();
         ctx.arc(Math.random() * sz, Math.random() * sz, 0.8 + Math.random() * 2.2, 0, Math.PI * 2);
         ctx.fill();
@@ -299,22 +371,20 @@ export function createWatercolorTexture(base: string, accent: string): THREE.Can
     makeCanvas(512, (ctx, sz) => {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, sz, sz);
-      // Warm watercolor blooms
-      for (let i = 0; i < 70; i++) {
+      for (let i = 0; i < 75; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
-        const r = 38 + Math.random() * 85;
+        const r = 38 + Math.random() * 88;
         const grad = ctx.createRadialGradient(x, y, 4, x, y, r);
         const col = i % 3 === 0 ? base : i % 3 === 1 ? accent : '#fde68a';
         grad.addColorStop(0, col);
         grad.addColorStop(1, 'rgba(248,250,252,0)');
-        ctx.globalAlpha = 0.24;
+        ctx.globalAlpha = 0.25;
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Subtle cold-press paper tooth
       ctx.globalAlpha = 0.08;
       for (let i = 0; i < 1200; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#334155' : '#94a3b8';
@@ -331,16 +401,17 @@ export function createWatercolorTexture(base: string, accent: string): THREE.Can
 export function createWoodTexture(): THREE.CanvasTexture {
   return finalizeTexture(
     makeCanvas(512, (ctx, sz) => {
-      ctx.fillStyle = '#92400e';
+      ctx.fillStyle = '#8b4513';
       ctx.fillRect(0, 0, sz, sz);
-      for (let y = 0; y < sz; y += 5) {
-        ctx.fillStyle = y % 15 === 0 ? 'rgba(69,26,3,0.42)' : 'rgba(217,119,6,0.25)';
-        ctx.fillRect(0, y + Math.sin(y * 0.08) * 2, sz, 3);
+      for (let y = 0; y < sz; y += 4) {
+        ctx.fillStyle = y % 12 === 0 ? 'rgba(69,26,3,0.46)' : 'rgba(217,119,6,0.28)';
+        ctx.fillRect(0, y + Math.sin(y * 0.08) * 2.4, sz, 3);
       }
-      for (let i = 0; i < 40; i++) {
-        ctx.strokeStyle = 'rgba(254,215,170,0.12)';
+      for (let i = 0; i < 48; i++) {
+        ctx.strokeStyle = 'rgba(254,215,170,0.16)';
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.ellipse(Math.random() * sz, Math.random() * sz, 45, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(Math.random() * sz, Math.random() * sz, 48, 7, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }),
@@ -350,22 +421,73 @@ export function createWoodTexture(): THREE.CanvasTexture {
   );
 }
 
+export function createWoodBump(): THREE.CanvasTexture {
+  return finalizeTexture(
+    makeCanvas(256, (ctx, sz) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, sz, sz);
+      for (let y = 0; y < sz; y += 3) {
+        ctx.fillStyle = y % 9 === 0 ? 'rgba(255,255,255,0.24)' : 'rgba(0,0,0,0.2)';
+        ctx.fillRect(0, y + Math.sin(y * 0.12) * 1.5, sz, 2);
+      }
+    }),
+    2,
+    2,
+    false
+  );
+}
+
 export function createHammeredMetalBump(): THREE.CanvasTexture {
   return finalizeTexture(
     makeCanvas(256, (ctx, sz) => {
       ctx.fillStyle = '#808080';
       ctx.fillRect(0, 0, sz, sz);
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 280; i++) {
         const x = Math.random() * sz;
         const y = Math.random() * sz;
         const r = 6 + Math.random() * 14;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, 'rgba(255,255,255,0.24)');
+        g.addColorStop(0, 'rgba(255,255,255,0.28)');
         g.addColorStop(1, 'rgba(90,90,90,0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }),
+    2,
+    2,
+    false
+  );
+}
+
+/** Crystalline polygonal facet bump map for luminous Gemstone borders. */
+export function createGemstoneBump(): THREE.CanvasTexture {
+  return finalizeTexture(
+    makeCanvas(256, (ctx, sz) => {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, sz, sz);
+      const step = 32;
+      for (let y = 0; y < sz; y += step) {
+        for (let x = 0; x < sz; x += step) {
+          const shade = 95 + ((x * 13 + y * 29) % 130);
+          ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + step, y);
+          ctx.lineTo(x + step * 0.5, y + step);
+          ctx.closePath();
+          ctx.fill();
+
+          const shade2 = 220 - ((x * 7 + y * 19) % 110);
+          ctx.fillStyle = `rgb(${shade2},${shade2},${shade2})`;
+          ctx.beginPath();
+          ctx.moveTo(x + step, y);
+          ctx.lineTo(x + step, y + step);
+          ctx.lineTo(x + step * 0.5, y + step);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
     }),
     2,

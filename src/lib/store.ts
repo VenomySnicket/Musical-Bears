@@ -14,11 +14,16 @@ import type {
 } from '../types';
 import { LEGACY_ONLY_MATERIALS } from '../types';
 import {
+  coordKey,
   getCubivoreGait,
   getLevelConfig,
-  NEXT_SLOT_ORDER,
+  isAdjacentCoord,
+  isWithinGridBounds,
+  MAX_BODY_BLOCKS,
+  removeBlockAndReparent,
+  SHAPE_BLUEPRINTS,
   type CubivoreBlock,
-  type CubivoreSlot,
+  type GridCoord,
 } from './cubivore';
 
 export const CATALOG = {
@@ -105,9 +110,11 @@ interface GameState {
   setCubeScale: (s: number) => void;
 
   bodyBlocks: CubivoreBlock[];
-  attachBodyBear: (slot: CubivoreSlot, bear: CatalogItem, material?: CubeMaterial) => void;
-  removeBodyBear: (slot: CubivoreSlot) => void;
-  setBodyBlockMaterial: (slot: CubivoreSlot, material: CubeMaterial) => void;
+  attachBlockAt: (coord: GridCoord, parentId: string, bear: CatalogItem, material?: CubeMaterial) => string | null;
+  removeBodyBlock: (id: string) => boolean;
+  setBodyBlockBear: (id: string, bear: CatalogItem) => void;
+  setBodyBlockMaterial: (id: string, material: CubeMaterial) => void;
+  applyBodyBlueprint: (blueprintId: string) => void;
   tundraLevel: number;
   levelCleared: boolean;
   showEvolution: boolean;
@@ -210,7 +217,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const currentMat = get().cubeMaterial;
     const resetMat = !bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(currentMat) ? 'auto' : currentMat;
     const nextBlocks = get().bodyBlocks.map((b) =>
-      b.slot === 'core' ? { ...b, bear, material: resetMat } : b
+      b.id === 'core' ? { ...b, bear, material: resetMat } : b
     );
     set({ selectedBear: bear, cubeMaterial: resetMat, bodyBlocks: nextBlocks });
   },
@@ -225,7 +232,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       return;
     }
     const nextBlocks = get().bodyBlocks.map((b) =>
-      b.slot === 'core' ? { ...b, material: cubeMaterial } : b
+      b.id === 'core' ? { ...b, material: cubeMaterial } : b
     );
     set({ cubeMaterial, bodyBlocks: nextBlocks });
   },
@@ -235,45 +242,106 @@ export const useGameStore = create<GameState>((set, get) => ({
       cubeScale: Math.max(0.7, Math.min(1.55, cubeScale)),
     }),
 
-  bodyBlocks: [{ slot: 'core', bear: defaultBear, material: 'auto' }],
-  attachBodyBear: (slot, bear, material) => {
+  bodyBlocks: [{ id: 'core', coord: [0, 0, 0], parentId: null, bear: defaultBear, material: 'auto' }],
+  attachBlockAt: (coord, parentId, bear, material) => {
     const prev = get().bodyBlocks;
-    const existing = prev.find((b) => b.slot === slot);
-    let chosenMat: CubeMaterial = material ?? existing?.material ?? (bear.isLegacy ? 'gold' : 'wood');
+    if (prev.length >= MAX_BODY_BLOCKS) {
+      get().setToast(`Body is full (${MAX_BODY_BLOCKS}/${MAX_BODY_BLOCKS} blocks)! Detach a block first.`);
+      return null;
+    }
+    if (!isWithinGridBounds(coord)) {
+      get().setToast('That position is outside the 3D skeleton bounds.');
+      return null;
+    }
+    const key = coordKey(coord);
+    if (prev.some((b) => coordKey(b.coord) === key)) {
+      get().setToast('A Bear Block is already attached at that grid coordinate.');
+      return null;
+    }
+    const parent = prev.find((b) => b.id === parentId) ?? prev.find((b) => isAdjacentCoord(b.coord, coord));
+    if (!parent || !isAdjacentCoord(parent.coord, coord)) {
+      get().setToast('New Bear Blocks must attach directly to an existing block face.');
+      return null;
+    }
+    let chosenMat: CubeMaterial = material ?? (bear.isLegacy ? 'gold' : 'wood');
     if (!bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(chosenMat)) {
       chosenMat = 'auto';
     }
-    const nextBlocks = existing
-      ? prev.map((b) => (b.slot === slot ? { slot, bear, material: chosenMat } : b))
-      : [...prev, { slot, bear, material: chosenMat }];
+    const newId = `blk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const nextBlocks: CubivoreBlock[] = [
+      ...prev,
+      { id: newId, coord, parentId: parent.id, bear, material: chosenMat },
+    ];
     const gait = getCubivoreGait(nextBlocks);
-    if (slot === 'core') {
-      set({ bodyBlocks: nextBlocks, selectedBear: bear, cubeMaterial: chosenMat });
+    set({ bodyBlocks: nextBlocks });
+    get().setToast(`Attached ${bear.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}!`);
+    return newId;
+  },
+  removeBodyBlock: (id) => {
+    if (id === 'core') return false;
+    const nextBlocks = removeBlockAndReparent(get().bodyBlocks, id);
+    if (!nextBlocks) {
+      get().setToast('Cannot detach that block — it bridges other attached bears! Detach outer limbs first.');
+      return false;
+    }
+    const gait = getCubivoreGait(nextBlocks);
+    set({ bodyBlocks: nextBlocks });
+    get().setToast(`Detached block (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}`);
+    return true;
+  },
+  setBodyBlockBear: (id, bear) => {
+    const prev = get().bodyBlocks;
+    const target = prev.find((b) => b.id === id);
+    if (!target) return;
+    let nextMat = target.material;
+    if (!bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(nextMat)) {
+      nextMat = 'auto';
+    }
+    const nextBlocks = prev.map((b) => (b.id === id ? { ...b, bear, material: nextMat } : b));
+    if (id === 'core') {
+      set({ bodyBlocks: nextBlocks, selectedBear: bear, cubeMaterial: nextMat });
     } else {
       set({ bodyBlocks: nextBlocks });
     }
-    get().setToast(`${existing ? 'Updated' : 'Attached'} ${bear.name} (${slot}) → ${gait.name}!`);
+    get().setToast(`Swapped block to ${bear.name}`);
   },
-  removeBodyBear: (slot) => {
-    if (slot === 'core') return;
-    const nextBlocks = get().bodyBlocks.filter((b) => b.slot !== slot);
-    const gait = getCubivoreGait(nextBlocks);
-    set({ bodyBlocks: nextBlocks });
-    get().setToast(`Detached ${slot} bear → ${gait.name}`);
-  },
-  setBodyBlockMaterial: (slot, material) => {
-    const target = get().bodyBlocks.find((b) => b.slot === slot);
+  setBodyBlockMaterial: (id, material) => {
+    const target = get().bodyBlocks.find((b) => b.id === id);
     if (!target) return;
     if (!target.bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(material)) {
       get().setToast('Gold, Silver, Gemstone, Nebula & Watercolor borders are reserved for Legacy bears!');
       return;
     }
-    const nextBlocks = get().bodyBlocks.map((b) => (b.slot === slot ? { ...b, material } : b));
-    if (slot === 'core') {
+    const nextBlocks = get().bodyBlocks.map((b) => (b.id === id ? { ...b, material } : b));
+    if (id === 'core') {
       set({ bodyBlocks: nextBlocks, cubeMaterial: material });
     } else {
       set({ bodyBlocks: nextBlocks });
     }
+  },
+  applyBodyBlueprint: (blueprintId) => {
+    const bp = SHAPE_BLUEPRINTS.find((p) => p.id === blueprintId);
+    if (!bp) return;
+    const coreBear = get().selectedBear;
+    const coreMat = get().cubeMaterial;
+    const regularMats: CubeMaterial[] = ['wood', 'metal', 'elemental', 'water', 'gloss', 'auto'];
+    const legacyMats: CubeMaterial[] = ['gold', 'silver', 'gemstone', 'nebula', 'watercolor'];
+    const otherBears = CATALOG.bears.filter((b) => b.id !== coreBear.id);
+
+    const nextBlocks: CubivoreBlock[] = bp.nodes.map((node, idx) => {
+      if (node.id === 'core') {
+        return { id: 'core', coord: node.coord, parentId: null, bear: coreBear, material: coreMat };
+      }
+      const bear = otherBears[(idx * 3) % otherBears.length] ?? coreBear;
+      const mat: CubeMaterial = bear.isLegacy
+        ? legacyMats[idx % legacyMats.length]
+        : regularMats[idx % regularMats.length];
+      return { id: node.id, coord: node.coord, parentId: node.parentId, bear, material: mat };
+    });
+
+    const gait = getCubivoreGait(nextBlocks);
+    set({ bodyBlocks: nextBlocks });
+    get().setToast(`Morphed into ${bp.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}!`);
   },
   tundraLevel: 1,
   levelCleared: false,
@@ -282,7 +350,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   advanceTundraLevel: () => {
     const nextLevel = get().tundraLevel + 1;
     const cfg = getLevelConfig(nextLevel);
-    const hasOpenSlot = NEXT_SLOT_ORDER.some((sl) => !get().bodyBlocks.some((b) => b.slot === sl));
+    const canGrow = get().bodyBlocks.length < MAX_BODY_BLOCKS;
     set({
       tundraLevel: nextLevel,
       tundraBiome: cfg.biome,
@@ -292,12 +360,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       bossHp: 3,
       bossDefeated: false,
       zones: INITIAL_ZONES.map((z) => ({ ...z, shardCount: 0, collected: false })),
-      showEvolution: hasOpenSlot,
+      showEvolution: canGrow,
     });
     get().setToast(
-      hasOpenSlot
-        ? `Entered ${cfg.name}! Choose a new Bear Cube to attach to your body!`
-        : `Entered ${cfg.name}! Full 6-Bear Apex Colossus ready!`
+      canGrow
+        ? `Entered ${cfg.name}! Attach Bear #${get().bodyBlocks.length + 1} anywhere on your skeleton!`
+        : `Entered ${cfg.name}! Full ${MAX_BODY_BLOCKS}-Block Apex Colossus ready!`
     );
   },
 

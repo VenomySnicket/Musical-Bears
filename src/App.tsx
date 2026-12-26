@@ -16,7 +16,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useGameStore } from './lib/store';
-import { getCubivoreGait } from './lib/cubivore';
+import { getCubivoreGait, MAX_BODY_BLOCKS } from './lib/cubivore';
 import { bbfRadarState } from './lib/bbfRadar';
 import {
   BBF_FORMAT_COUNTS,
@@ -222,7 +222,7 @@ export default function App() {
           antialias: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.12,
+          toneMappingExposure: 1.08,
         }}
       >
         {mode === 'tundra' ? <PuzzleTundraScene /> : <BattleBearFlagScene />}
@@ -265,13 +265,13 @@ export default function App() {
             onClick={() => setShowRoster(true)}
             className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20"
           >
-            <UserCircle2 className="h-3.5 w-3.5 text-sky-300" /> Body ({bodyBlocks.length}/6)
+            <UserCircle2 className="h-3.5 w-3.5 text-sky-300" /> Body ({bodyBlocks.length}/{MAX_BODY_BLOCKS})
           </button>
-          {bodyBlocks.length < 6 && (
+          {bodyBlocks.length < MAX_BODY_BLOCKS && (
             <button
               onClick={() => setShowEvolution(true)}
               className="flex items-center gap-1 rounded-lg bg-fuchsia-500/25 px-2.5 py-1.5 text-xs font-bold text-fuchsia-200 hover:bg-fuchsia-500/35"
-              title="Attach a new Bear Cube to evolve your Cubivore gait"
+              title="Attach a new Bear Cube anywhere on your 9-block skeleton"
             >
               <Sparkles className="h-3.5 w-3.5" /> + Bear
             </button>

@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { Hammer, Lock, Music, Play, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { CATALOG, useGameStore } from '../../lib/store';
-import { CUBIVORE_SLOTS, getCubivoreGait, getLevelConfig, NEXT_SLOT_ORDER, type CubivoreSlot } from '../../lib/cubivore';
+import {
+  analyzeSkeleton,
+  canRemoveBlock,
+  getBlockFaceNeighbors,
+  getCubivoreGait,
+  getLevelConfig,
+  getOpenAttachmentPoints,
+  MAX_BODY_BLOCKS,
+  ROLE_META,
+  SHAPE_BLUEPRINTS,
+} from '../../lib/cubivore';
 import { audioEngine } from '../../lib/audio';
 import { LEGACY_ONLY_MATERIALS, MERCH_ITEMS, type CubeMaterial } from '../../types';
 
@@ -25,9 +35,11 @@ export function RosterModal() {
   const setShow = useGameStore((s) => s.setShowRoster);
   const selectedBear = useGameStore((s) => s.selectedBear);
   const bodyBlocks = useGameStore((s) => s.bodyBlocks);
-  const attachBodyBear = useGameStore((s) => s.attachBodyBear);
-  const removeBodyBear = useGameStore((s) => s.removeBodyBear);
+  const attachBlockAt = useGameStore((s) => s.attachBlockAt);
+  const removeBodyBlock = useGameStore((s) => s.removeBodyBlock);
+  const setBodyBlockBear = useGameStore((s) => s.setBodyBlockBear);
   const setBodyBlockMaterial = useGameStore((s) => s.setBodyBlockMaterial);
+  const applyBodyBlueprint = useGameStore((s) => s.applyBodyBlueprint);
   const cubeScale = useGameStore((s) => s.cubeScale);
   const setCubeScale = useGameStore((s) => s.setCubeScale);
   const connectedWallet = useGameStore((s) => s.connectedWallet);
@@ -37,14 +49,24 @@ export function RosterModal() {
   const setToast = useGameStore((s) => s.setToast);
 
   const [walletInput, setWalletInput] = useState(connectedWallet || '');
-  const [activeSlot, setActiveSlot] = useState<CubivoreSlot>('core');
+  const [selectedBlockId, setSelectedBlockId] = useState<string>('core');
 
   if (!show) return null;
 
   const gait = getCubivoreGait(bodyBlocks);
-  const activeBlock = bodyBlocks.find((b) => b.slot === activeSlot);
+  const skel = analyzeSkeleton(bodyBlocks);
+  const nodeById = new Map(skel.nodes.map((n) => [n.block.id, n]));
+  const activeBlock = bodyBlocks.find((b) => b.id === selectedBlockId) ?? bodyBlocks[0];
+  const activeBlockId = activeBlock?.id ?? 'core';
+  const activeNode = nodeById.get(activeBlockId);
   const activeBear = activeBlock?.bear ?? selectedBear;
   const activeMat = activeBlock?.material ?? 'auto';
+  const faceNeighbors = getBlockFaceNeighbors(bodyBlocks, activeBlockId);
+
+  const pickNextUnusedBear = () => {
+    const usedIds = new Set(bodyBlocks.map((b) => b.bear.id));
+    return CATALOG.bears.find((b) => !usedIds.has(b.id)) ?? CATALOG.bears[bodyBlocks.length % CATALOG.bears.length];
+  };
 
   const verifyDemoWallet = (label: string, addr: string, bearFilter: (n: number) => boolean, shirleys: number, lmos: number) => {
     const matched = CATALOG.bears.filter((b) => bearFilter(b.num)).map((b) => b.id);
@@ -52,7 +74,7 @@ export function RosterModal() {
     setOwnershipResult(addr, matched, shIds, lmos);
     setWalletInput(addr);
     const first = CATALOG.bears.find((b) => matched.includes(b.id));
-    if (first) attachBodyBear('core', first);
+    if (first) setBodyBlockBear('core', first);
     setToast(`${label} verified: ${matched.length} Bears, ${shIds.length} Shirleys, ${lmos} LMO tokens!`);
   };
 
@@ -73,13 +95,15 @@ export function RosterModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="hud-glass flex max-h-[88vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+      <div className="hud-glass flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div>
-            <h2 className="font-display text-xl font-bold text-white">Bear Locker &amp; Cubivore Body Builder</h2>
+            <h2 className="font-display text-xl font-bold text-white">
+              Bear Locker &amp; Freeform 9-Block Skeleton Builder
+            </h2>
             <p className="text-xs text-slate-300">
-              Select a body socket, then click any Bear to attach it · Each added Bear evolves how your creature moves!
+              Build ANY connected 3D shape up to {MAX_BODY_BLOCKS} Bear Blocks · Each block animates independently in the skeleton!
             </p>
           </div>
           <button onClick={() => setShow(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white">
@@ -87,7 +111,7 @@ export function RosterModal() {
           </button>
         </div>
 
-        <div className="grid flex-1 gap-4 overflow-y-auto p-5 md:grid-cols-[1.15fr_1fr]">
+        <div className="grid flex-1 gap-4 overflow-y-auto p-5 lg:grid-cols-[1.1fr_1.05fr]">
           {/* Left: Real OpenSea Bears Grid */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-3">
@@ -128,22 +152,24 @@ export function RosterModal() {
 
             <div className="flex items-center justify-between px-1 text-[11px] text-slate-300">
               <span>
-                Assigning to socket:{' '}
-                <strong className="uppercase text-amber-300">
-                  {CUBIVORE_SLOTS.find((s) => s.slot === activeSlot)?.label}
+                Click any bear to assign to selected block:{' '}
+                <strong className="text-amber-300">
+                  {activeNode ? ROLE_META[activeNode.role].label : 'Core'} ({activeBlock?.coord.join(',')})
                 </strong>
               </span>
-              <span className="text-slate-400">{bodyBlocks.length}/6 Bears attached</span>
+              <span className="font-mono text-slate-400">
+                {bodyBlocks.length}/{MAX_BODY_BLOCKS} blocks
+              </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {CATALOG.bears.map((b) => {
                 const isAssignedHere = activeBlock?.bear.id === b.id;
-                const assignedSlot = bodyBlocks.find((blk) => blk.bear.id === b.id)?.slot;
+                const usedCount = bodyBlocks.filter((blk) => blk.bear.id === b.id).length;
                 return (
                   <button
                     key={b.id}
-                    onClick={() => attachBodyBear(activeSlot, b)}
+                    onClick={() => setBodyBlockBear(activeBlockId, b)}
                     className={`group overflow-hidden rounded-xl border text-left transition ${
                       isAssignedHere
                         ? 'border-sky-400 bg-sky-500/15 ring-1 ring-sky-400'
@@ -159,9 +185,9 @@ export function RosterModal() {
                         {b.isAnimated && (
                           <span className="rounded bg-fuchsia-500 px-1.5 py-0.5 text-[10px] font-black text-white">ANIM</span>
                         )}
-                        {assignedSlot && (
+                        {usedCount > 0 && (
                           <span className="rounded bg-sky-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-slate-950">
-                            {assignedSlot}
+                            IN BODY{usedCount > 1 ? ` ×${usedCount}` : ''}
                           </span>
                         )}
                       </div>
@@ -178,14 +204,14 @@ export function RosterModal() {
             </div>
           </div>
 
-          {/* Right: Cubivore Body Sockets, Gait Profile, Border Material & Size */}
-          <div className="space-y-3.5">
-            {/* Active Cubivore Form & Locomotion Gait */}
+          {/* Right: Freeform 9-Block Skeleton Controls, Blueprints, Face Grafting & PBR Material */}
+          <div className="space-y-3">
+            {/* Active Cubivore Gait & Skeleton Stats */}
             <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5">
               <div className="flex items-center justify-between">
                 <div className="font-display text-sm font-bold text-amber-200">{gait.name}</div>
                 <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
-                  {bodyBlocks.length}/6 BLOCKS
+                  {bodyBlocks.length}/{MAX_BODY_BLOCKS} BLOCKS
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-slate-200">{gait.description}</p>
@@ -199,55 +225,136 @@ export function RosterModal() {
               </div>
             </div>
 
-            {/* 6 Cubivore Body Sockets */}
-            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">Cubivore Body Sockets</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {CUBIVORE_SLOTS.map((s) => {
-                  const blk = bodyBlocks.find((b) => b.slot === s.slot);
-                  const selected = activeSlot === s.slot;
+            {/* One-Click Freeform Shape Blueprints */}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Instant Articulated Shape Blueprints
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {SHAPE_BLUEPRINTS.map((bp) => (
+                  <button
+                    key={bp.id}
+                    onClick={() => {
+                      applyBodyBlueprint(bp.id);
+                      setSelectedBlockId('core');
+                    }}
+                    title={bp.tagline}
+                    className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-amber-400/60 hover:bg-amber-400/15 hover:text-amber-200"
+                  >
+                    {bp.name} <span className="font-mono text-[9px] text-slate-400">({bp.nodes.length})</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 6-Direction Freeform Face Grafting for Selected Block */}
+            <div className="space-y-2 rounded-xl border border-sky-400/25 bg-sky-500/10 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-sky-200">
+                  Attach Next Block to Selected Face ({activeBlock?.coord.join(', ')})
+                </span>
+                <span className="font-mono text-[10px] text-sky-300">
+                  {MAX_BODY_BLOCKS - bodyBlocks.length} left
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {faceNeighbors.map((fn) => {
+                  if (fn.neighbor) {
+                    const nbNode = nodeById.get(fn.neighbor.id);
+                    return (
+                      <button
+                        key={fn.direction.key}
+                        onClick={() => setSelectedBlockId(fn.neighbor!.id)}
+                        className="flex items-center justify-between rounded-lg border border-white/15 bg-slate-950/75 px-2 py-1.5 text-[11px] text-slate-200 hover:border-amber-400/60"
+                        title={`Select neighbor at (${fn.coord.join(',')})`}
+                      >
+                        <span className="font-bold">{fn.direction.label}</span>
+                        <span className="rounded bg-white/10 px-1 font-mono text-[9px] text-sky-300">
+                          {nbNode ? ROLE_META[nbNode.role].label : 'Used'}
+                        </span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key={fn.direction.key}
+                      disabled={!fn.canAttach}
+                      onClick={() => {
+                        const nextBear = pickNextUnusedBear();
+                        const newId = attachBlockAt(fn.coord, activeBlockId, nextBear);
+                        if (newId) setSelectedBlockId(newId);
+                      }}
+                      className={`flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-bold transition ${
+                        fn.canAttach
+                          ? 'border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/35'
+                          : 'cursor-not-allowed border-white/5 bg-white/5 text-slate-500'
+                      }`}
+                    >
+                      <Plus className="h-3.5 w-3.5" /> {fn.direction.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Attached Skeleton Blocks List (up to 9) */}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                Skeleton Tree ({bodyBlocks.length}/{MAX_BODY_BLOCKS} Attached)
+              </div>
+              <div className="grid max-h-44 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                {bodyBlocks.map((blk) => {
+                  const node = nodeById.get(blk.id);
+                  const role = node?.role ?? 'core';
+                  const roleInfo = ROLE_META[role];
+                  const selected = activeBlockId === blk.id;
+                  const removable = canRemoveBlock(bodyBlocks, blk.id);
                   return (
                     <div
-                      key={s.slot}
-                      onClick={() => setActiveSlot(s.slot)}
+                      key={blk.id}
+                      onClick={() => setSelectedBlockId(blk.id)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') setActiveSlot(s.slot);
+                        if (e.key === 'Enter' || e.key === ' ') setSelectedBlockId(blk.id);
                       }}
-                      className={`flex items-center justify-between gap-2 rounded-lg border p-2 transition ${
+                      title={`${roleInfo.label}: ${roleInfo.motionHint}`}
+                      className={`flex items-center justify-between gap-1.5 rounded-lg border p-1.5 transition ${
                         selected
                           ? 'border-amber-400 bg-amber-400/15'
-                          : blk
-                          ? 'border-white/15 bg-slate-950/60 hover:border-white/30'
-                          : 'border-dashed border-white/15 bg-slate-950/30 hover:border-sky-400/50'
+                          : 'border-white/15 bg-slate-950/60 hover:border-white/30'
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-2">
-                        {blk ? (
-                          <img src={blk.bear.imageUrl} alt={blk.bear.name} className="h-8 w-8 rounded object-cover ring-1 ring-white/25" />
-                        ) : (
-                          <div className="flex h-8 w-8 items-center justify-center rounded bg-white/5 text-slate-400">
-                            <Plus className="h-4 w-4" />
-                          </div>
-                        )}
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <img src={blk.bear.imageUrl} alt={blk.bear.name} className="h-7 w-7 rounded object-cover ring-1 ring-white/25" />
                         <div className="min-w-0">
-                          <div className="text-[11px] font-bold text-white">{s.label}</div>
-                          <div className="truncate text-[10px] text-slate-400">
-                            {blk ? `${blk.material} · #${blk.bear.num}` : 'Empty — click bear'}
+                          <div className="flex items-center gap-1">
+                            <span className={`rounded px-1 text-[9px] font-bold ${roleInfo.badgeClass}`}>
+                              {roleInfo.label}
+                            </span>
+                          </div>
+                          <div className="truncate font-mono text-[9px] text-slate-400">
+                            ({blk.coord.join(',')}) · {blk.material}
                           </div>
                         </div>
                       </div>
-                      {blk && s.slot !== 'core' && (
+                      {blk.id !== 'core' && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            removeBodyBear(s.slot);
+                            if (removeBodyBlock(blk.id) && selected) {
+                              setSelectedBlockId('core');
+                            }
                           }}
-                          className="rounded p-1 text-slate-400 hover:bg-rose-500/20 hover:text-rose-300"
-                          title={`Detach ${s.label}`}
+                          disabled={!removable}
+                          className={`rounded p-0.5 ${
+                            removable
+                              ? 'text-slate-400 hover:bg-rose-500/20 hover:text-rose-300'
+                              : 'cursor-not-allowed text-slate-600'
+                          }`}
+                          title={removable ? 'Detach block' : 'Bridges outer limbs — detach outer blocks first'}
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-3 w-3" />
                         </button>
                       )}
                     </div>
@@ -256,59 +363,53 @@ export function RosterModal() {
               </div>
             </div>
 
-            {/* Per-Socket Cube Border Material */}
-            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3.5">
+            {/* Per-Block Cube Border Material */}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                  {CUBIVORE_SLOTS.find((s) => s.slot === activeSlot)?.label} Border Material
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Selected Block Border Material
                 </span>
                 <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-300">
                   <Sparkles className="h-3 w-3" /> Legacy = Gold/Silver/Gem
                 </span>
               </div>
-              {activeBlock ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {MATERIALS_LIST.map((m) => {
-                    const locked = Boolean(m.legacy && !activeBear.isLegacy && LEGACY_ONLY_MATERIALS.includes(m.id));
-                    return (
-                      <button
-                        key={m.id}
-                        onClick={() => setBodyBlockMaterial(activeSlot, m.id)}
-                        className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                          activeMat === m.id
-                            ? 'bg-amber-400 text-slate-950'
-                            : locked
-                            ? 'bg-white/5 text-slate-500'
-                            : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                        }`}
-                      >
-                        {locked && <Lock className="h-3 w-3" />}
-                        {m.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-xs text-slate-400">
-                  Click any bear on the left to attach it to the <strong>{activeSlot}</strong> socket first.
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                {MATERIALS_LIST.map((m) => {
+                  const locked = Boolean(m.legacy && !activeBear.isLegacy && LEGACY_ONLY_MATERIALS.includes(m.id));
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => setBodyBlockMaterial(activeBlockId, m.id)}
+                      className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                        activeMat === m.id
+                          ? 'bg-amber-400 text-slate-950'
+                          : locked
+                          ? 'bg-white/5 text-slate-500'
+                          : 'bg-white/10 text-slate-200 hover:bg-white/20'
+                      }`}
+                    >
+                      {locked && <Lock className="h-3 w-3" />}
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-white/10 bg-slate-900/70 p-3.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">Cube Size</div>
-              <label className="block text-xs text-slate-300">
-                Scale: <span className="font-mono text-sky-300">{cubeScale.toFixed(2)}x</span>
-                <input
-                  type="range"
-                  min={0.7}
-                  max={1.5}
-                  step={0.05}
-                  value={cubeScale}
-                  onChange={(e) => setCubeScale(Number(e.target.value))}
-                  className="mt-1 w-full accent-sky-400"
-                />
-              </label>
+            <div className="space-y-1.5 rounded-xl border border-white/10 bg-slate-900/70 p-3">
+              <div className="flex items-center justify-between text-xs text-slate-300">
+                <span className="font-bold uppercase tracking-wider">Cube Scale</span>
+                <span className="font-mono text-sky-300">{cubeScale.toFixed(2)}x</span>
+              </div>
+              <input
+                type="range"
+                min={0.7}
+                max={1.5}
+                step={0.05}
+                value={cubeScale}
+                onChange={(e) => setCubeScale(Number(e.target.value))}
+                className="w-full accent-sky-400"
+              />
             </div>
           </div>
         </div>
@@ -635,11 +736,11 @@ export function EvolutionModal() {
   const setShow = useGameStore((s) => s.setShowEvolution);
   const tundraLevel = useGameStore((s) => s.tundraLevel);
   const bodyBlocks = useGameStore((s) => s.bodyBlocks);
-  const attachBodyBear = useGameStore((s) => s.attachBodyBear);
+  const attachBlockAt = useGameStore((s) => s.attachBlockAt);
 
-  const openSlots = NEXT_SLOT_ORDER.filter((sl) => !bodyBlocks.some((b) => b.slot === sl));
-  const defaultSlot: CubivoreSlot = openSlots[0] ?? 'hind';
-  const [chosenSlot, setChosenSlot] = useState<CubivoreSlot>(defaultSlot);
+  const openPoints = getOpenAttachmentPoints(bodyBlocks);
+  const [selectedParentId, setSelectedParentId] = useState<string>('core');
+  const [selectedDirKey, setSelectedDirKey] = useState<string>('back');
   const [chosenMat, setChosenMat] = useState<CubeMaterial>('wood');
   const [chosenBearId, setChosenBearId] = useState<string>(() => {
     const unused = CATALOG.bears.find((b) => !bodyBlocks.some((blk) => blk.bear.id === b.id));
@@ -648,14 +749,41 @@ export function EvolutionModal() {
 
   if (!show) return null;
 
-  const activeSlot = openSlots.includes(chosenSlot) ? chosenSlot : defaultSlot;
+  const activeParent = bodyBlocks.find((b) => b.id === selectedParentId) ?? bodyBlocks[0];
+  const parentOpenDirs = getBlockFaceNeighbors(bodyBlocks, activeParent.id).filter((fn) => fn.canAttach);
+  const chosenFace =
+    parentOpenDirs.find((fn) => fn.direction.key === selectedDirKey) ??
+    parentOpenDirs[0] ??
+    (openPoints[0]
+      ? {
+          direction: openPoints[0].direction,
+          coord: openPoints[0].coord,
+          parentId: openPoints[0].parentId,
+        }
+      : null);
+
+  const effectiveParentId: string =
+    chosenFace && 'parentId' in chosenFace && typeof chosenFace.parentId === 'string'
+      ? chosenFace.parentId
+      : activeParent.id;
   const chosenBear = CATALOG.bears.find((b) => b.id === chosenBearId) ?? CATALOG.bears[0];
   const effectiveMat: CubeMaterial =
     !chosenBear.isLegacy && LEGACY_ONLY_MATERIALS.includes(chosenMat) ? 'wood' : chosenMat;
-  const previewBlocks = [
-    ...bodyBlocks.filter((b) => b.slot !== activeSlot),
-    { slot: activeSlot, bear: chosenBear, material: effectiveMat },
-  ];
+
+  const previewBlocks = chosenFace
+    ? [
+        ...bodyBlocks,
+        {
+          id: 'preview-new',
+          coord: chosenFace.coord,
+          parentId: effectiveParentId,
+          bear: chosenBear,
+          material: effectiveMat,
+        },
+      ]
+    : bodyBlocks;
+  const nextSkel = analyzeSkeleton(previewBlocks);
+  const previewRole = nextSkel.nodes.find((n) => n.block.id === 'preview-new')?.role ?? 'crest';
   const nextGait = getCubivoreGait(previewBlocks);
   const lvlCfg = getLevelConfig(tundraLevel);
 
@@ -667,10 +795,10 @@ export function EvolutionModal() {
             <Sparkles className="h-5 w-5 text-amber-300" />
             <div>
               <h2 className="font-display text-lg font-bold text-white">
-                Cubivore Evolution · {lvlCfg.name}
+                Cubivore Evolution · {lvlCfg.name} ({bodyBlocks.length}/{MAX_BODY_BLOCKS})
               </h2>
               <p className="text-xs text-amber-200/90">
-                Graft a new Bear Cube onto your body — your creature will move &amp; jump differently!
+                Attach Bear #{Math.min(MAX_BODY_BLOCKS, bodyBlocks.length + 1)} to any open face on your 3D skeleton!
               </p>
             </div>
           </div>
@@ -680,36 +808,60 @@ export function EvolutionModal() {
         </div>
 
         <div className="space-y-4 overflow-y-auto p-5">
-          {/* Open Socket Picker */}
-          <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-300">1. Choose Body Socket</div>
-            <div className="flex flex-wrap gap-2">
-              {CUBIVORE_SLOTS.filter((s) => s.slot !== 'core').map((s) => {
-                const taken = bodyBlocks.some((b) => b.slot === s.slot);
-                const selected = activeSlot === s.slot;
-                return (
+          {/* 1. Anchor Block + Open Face Picker */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">1. Grow From Block</div>
+              <div className="flex flex-wrap gap-1.5">
+                {bodyBlocks.map((blk, idx) => (
                   <button
-                    key={s.slot}
-                    onClick={() => setChosenSlot(s.slot)}
-                    className={`rounded-lg border px-3 py-1.5 text-left text-xs transition ${
-                      selected
-                        ? 'border-amber-400 bg-amber-400 text-slate-950 font-bold'
-                        : taken
-                        ? 'border-white/10 bg-white/5 text-slate-400 hover:bg-white/10'
-                        : 'border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                    key={blk.id}
+                    onClick={() => setSelectedParentId(blk.id)}
+                    className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition ${
+                      activeParent.id === blk.id
+                        ? 'border-amber-400 bg-amber-400/20 font-bold text-amber-200'
+                        : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
                     }`}
                   >
-                    <div>{s.label} {taken ? '(Replace)' : '(Open!)'}</div>
+                    <img src={blk.bear.imageUrl} alt={blk.bear.name} className="h-4 w-4 rounded object-cover" />
+                    <span>{blk.id === 'core' ? 'Core' : `#${idx + 1}`}</span>
+                    <span className="font-mono text-[9px] text-slate-400">({blk.coord.join(',')})</span>
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">2. Choose Open Face</div>
+              {parentOpenDirs.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {parentOpenDirs.map((fn) => {
+                    const selected = chosenFace?.direction.key === fn.direction.key;
+                    return (
+                      <button
+                        key={fn.direction.key}
+                        onClick={() => setSelectedDirKey(fn.direction.key)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                          selected
+                            ? 'border-emerald-400 bg-emerald-400 text-slate-950'
+                            : 'border-sky-400/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                        }`}
+                      >
+                        + {fn.direction.label} ({fn.coord.join(',')})
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400">All 6 faces on this block are occupied — pick another block.</div>
+              )}
             </div>
           </div>
 
-          {/* Bear Picker */}
+          {/* 3. Bear Picker */}
           <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-300">2. Pick a New Bear Cube</div>
-            <div className="grid max-h-48 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-6">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-300">3. Pick a New Bear Cube</div>
+            <div className="grid max-h-44 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-6">
               {CATALOG.bears.map((b) => {
                 const selected = chosenBear.id === b.id;
                 return (
@@ -735,9 +887,9 @@ export function EvolutionModal() {
             </div>
           </div>
 
-          {/* Border Material Picker */}
+          {/* 4. Border Material Picker */}
           <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-300">3. Choose Border Material</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-300">4. Choose Border Material</div>
             <div className="flex flex-wrap gap-1.5">
               {MATERIALS_LIST.map((m) => {
                 const locked = Boolean(m.legacy && !chosenBear.isLegacy && LEGACY_ONLY_MATERIALS.includes(m.id));
@@ -762,19 +914,26 @@ export function EvolutionModal() {
             </div>
           </div>
 
-          {/* Evolution Gait Preview */}
+          {/* Evolution Preview */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3.5">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">New Cubivore Gait</div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">New Articulated Gait</span>
+                <span className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${ROLE_META[previewRole].badgeClass}`}>
+                  New Joint: {ROLE_META[previewRole].label}
+                </span>
+              </div>
               <div className="font-display text-sm font-bold text-white">{nextGait.name}</div>
               <div className="text-xs text-slate-300">{nextGait.description}</div>
             </div>
             <button
+              disabled={!chosenFace || bodyBlocks.length >= MAX_BODY_BLOCKS}
               onClick={() => {
-                attachBodyBear(activeSlot, chosenBear, effectiveMat);
+                if (!chosenFace) return;
+                attachBlockAt(chosenFace.coord, effectiveParentId, chosenBear, effectiveMat);
                 setShow(false);
               }}
-              className="rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:bg-amber-300"
+              className="rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Attach Bear &amp; Evolve!
             </button>
@@ -784,4 +943,3 @@ export function EvolutionModal() {
     </div>
   );
 }
-

@@ -16,7 +16,7 @@ import {
 } from '../../types';
 import { audioEngine } from '../../lib/audio';
 import { BearCharacter, type AutoHopConfig } from './BearCharacter';
-import { MountainRing, SkyDome } from './Atmosphere';
+import { CloudRibbons, MountainRing, SkyDome } from './Atmosphere';
 import { createChampionshipFieldSet, createShingleRoofTexture } from './ProceduralTextures';
 
 // Huge official regulation 4-corner square field (100×100 yds @ 2.2 units/yd = 220×220 world units)
@@ -90,6 +90,57 @@ const BbfSplatterLayer = memo(function BbfSplatterLayer() {
   );
 });
 
+/** Low-draw-call championship stadium bowl framing all 4 sidelines with alliance LED fascia & canopies. */
+const StadiumBleachers = memo(function StadiumBleachers() {
+  const standLen = BBF_FIELD_SIZE - 18;
+  const dist = HALF + 14;
+  const stands: Array<{ pos: [number, number, number]; rotY: number; fasciaColor: string; accentB: string }> = [
+    { pos: [0, 0, -dist], rotY: 0, fasciaColor: '#facc15', accentB: '#38bdf8' }, // North
+    { pos: [0, 0, dist], rotY: Math.PI, fasciaColor: '#facc15', accentB: '#a855f7' }, // South
+    { pos: [-dist, 0, 0], rotY: Math.PI / 2, fasciaColor: '#38bdf8', accentB: '#facc15' }, // West (The Paw)
+    { pos: [dist, 0, 0], rotY: -Math.PI / 2, fasciaColor: '#f43f5e', accentB: '#a855f7' }, // East (The Claw)
+  ];
+
+  return (
+    <group>
+      {stands.map((st, idx) => (
+        <group key={idx} position={st.pos} rotation={[0, st.rotY, 0]}>
+          {/* Tier 1 Lower Deck */}
+          <mesh position={[0, 2.2, -3.5]}>
+            <boxGeometry args={[standLen, 4.4, 7]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.78} />
+          </mesh>
+          {/* Tier 2 Mid Deck */}
+          <mesh position={[0, 6.2, -10.0]}>
+            <boxGeometry args={[standLen, 5.2, 8]} />
+            <meshStandardMaterial color="#334155" roughness={0.76} />
+          </mesh>
+          {/* Tier 3 Upper Deck */}
+          <mesh position={[0, 10.8, -17.0]}>
+            <boxGeometry args={[standLen, 6.4, 8]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.75} />
+          </mesh>
+          {/* Glowing LED Perimeter Ribbon Fascia */}
+          <mesh position={[0, 4.2, 0.15]}>
+            <boxGeometry args={[standLen - 2, 1.05, 0.3]} />
+            <meshStandardMaterial color={st.fasciaColor} emissive={st.fasciaColor} emissiveIntensity={0.85} />
+          </mesh>
+          {/* Upper Alliance Accent Ribbon */}
+          <mesh position={[0, 9.2, -6.0]}>
+            <boxGeometry args={[standLen - 10, 0.75, 0.3]} />
+            <meshStandardMaterial color={st.accentB} emissive={st.accentB} emissiveIntensity={0.65} />
+          </mesh>
+          {/* Cantilevered Stadium Roof Canopy */}
+          <mesh position={[0, 17.5, -13.5]} rotation={[0.14, 0, 0]}>
+            <boxGeometry args={[standLen + 4, 0.9, 17]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.55} roughness={0.4} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+});
+
 interface RosterEntry {
   key: string;
   teamId: BbfTeamId;
@@ -125,6 +176,8 @@ export function BattleBearFlagScene() {
   const burnTimer = useRef(0);
   const gazeboFlagRef = useRef<THREE.Mesh>(null);
   const splatterTimer = useRef(0);
+  const jumpWaveRef = useRef<THREE.Mesh>(null);
+  const jumpWaveProgress = useRef(1);
 
   // Pre-allocated scratch vectors (zero per-frame GC allocations)
   const scratch = useMemo(
@@ -160,13 +213,61 @@ export function BattleBearFlagScene() {
   const themeColors = useMemo(() => {
     switch (bbfTheme) {
       case 'ice':
-        return { top: '#081229', mid: '#1d4ed8', horizon: '#67e8f9', fog: '#172554', fieldTint: '#bae6fd', mBase: '#1e293b', mSnow: '#e0f2fe', park: '#0f172a' };
+        return {
+          top: '#081229',
+          mid: '#1d4ed8',
+          horizon: '#67e8f9',
+          sun: '#e0f2fe',
+          fog: '#172554',
+          fieldTint: '#bae6fd',
+          mBase: '#1e293b',
+          mSnow: '#e0f2fe',
+          park: '#0f172a',
+          beam: '#bae6fd',
+          cloud: '#bae6fd',
+        };
       case 'clay':
-        return { top: '#2b130f', mid: '#7c2d12', horizon: '#fdba74', fog: '#431407', fieldTint: '#fdba74', mBase: '#451a03', mSnow: '#fed7aa', park: '#451a03' };
+        return {
+          top: '#2b130f',
+          mid: '#7c2d12',
+          horizon: '#fdba74',
+          sun: '#fed7aa',
+          fog: '#431407',
+          fieldTint: '#fdba74',
+          mBase: '#451a03',
+          mSnow: '#fed7aa',
+          park: '#451a03',
+          beam: '#fed7aa',
+          cloud: '#fed7aa',
+        };
       case 'neon':
-        return { top: '#13072e', mid: '#5b21b6', horizon: '#f472b6', fog: '#2e1065', fieldTint: '#c4b5fd', mBase: '#1e1b4b', mSnow: '#f0abfc', park: '#171133' };
+        return {
+          top: '#13072e',
+          mid: '#5b21b6',
+          horizon: '#f472b6',
+          sun: '#f9a8d4',
+          fog: '#2e1065',
+          fieldTint: '#c4b5fd',
+          mBase: '#1e1b4b',
+          mSnow: '#f0abfc',
+          park: '#171133',
+          beam: '#e879f9',
+          cloud: '#f5d0fe',
+        };
       default:
-        return { top: '#171e46', mid: '#4c3d8a', horizon: '#fb923c', fog: '#3b2f66', fieldTint: '#ffffff', mBase: '#2e2a55', mSnow: '#fed7aa', park: '#1e3a2f' };
+        return {
+          top: '#141b41',
+          mid: '#4a3a8a',
+          horizon: '#fb923c',
+          sun: '#fde68a',
+          fog: '#3b2f66',
+          fieldTint: '#ffffff',
+          mBase: '#2e2a55',
+          mSnow: '#fed7aa',
+          park: '#183328',
+          beam: '#fef08a',
+          cloud: '#fed7aa',
+        };
     }
   }, [bbfTheme]);
 
@@ -175,7 +276,7 @@ export function BattleBearFlagScene() {
 
   // Build huge 220×220 Battle Bear Flag field mesh with gradual central hill
   const fieldGeo = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(BBF_FIELD_SIZE, BBF_FIELD_SIZE, 56, 56);
+    const geo = new THREE.PlaneGeometry(BBF_FIELD_SIZE, BBF_FIELD_SIZE, 64, 64);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -246,7 +347,6 @@ export function BattleBearFlagScene() {
     return entries;
   }, [bbfFormat, bbfPlayerRole]);
 
-  // Initialize radar buffer and reset player to Team A Genesis Zone on format change
   useEffect(() => {
     playerPos.current.set(-82, getHillHeight(-82, 82), 82);
     playerVel.current.set(0, 0, 0);
@@ -263,6 +363,13 @@ export function BattleBearFlagScene() {
     }));
   }, [bbfFormat, squadBears]);
 
+  const triggerJumpWave = (x: number, y: number, z: number) => {
+    if (jumpWaveRef.current) {
+      jumpWaveRef.current.position.set(x, y + 0.16, z);
+      jumpWaveProgress.current = 0;
+    }
+  };
+
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const k = keys.current;
@@ -272,11 +379,19 @@ export function BattleBearFlagScene() {
       gazeboFlagRef.current.rotation.y = Math.sin(t * 4.2) * 0.22;
     }
 
+    if (jumpWaveRef.current && jumpWaveProgress.current < 1) {
+      jumpWaveProgress.current = Math.min(1, jumpWaveProgress.current + dt * 2.5);
+      const u = jumpWaveProgress.current;
+      const sc = 1.6 + u * 4.2 * gait.reachMult;
+      jumpWaveRef.current.scale.set(sc, sc, 1);
+      const mat = jumpWaveRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = (1 - u) * 0.65;
+    }
+
     if (burnTimer.current > 0) {
       burnTimer.current = Math.max(0, burnTimer.current - dt);
     }
 
-    // Cubivore gait-driven speeds & pounce-dash matched to the huge 220×220 stadium field
     const isDash = k['ShiftLeft'] || k['ShiftRight'];
     const baseSpeed = 20.5 * gait.speedMult * (isDash ? gait.dashMult : 1.0);
 
@@ -321,16 +436,17 @@ export function BattleBearFlagScene() {
         playerVel.current.y = 15.2 * gait.jumpMult;
         coyoteTimer.current = 0;
         jumpQueued.current = 0;
+        triggerJumpWave(nextX, groundY, nextZ);
         audioEngine.playNote('E5', '16n');
       } else if (gait.canDoubleJump && airJumpsUsed.current < 1 && jumpQueued.current > 0) {
         playerVel.current.y = 13.8 * gait.jumpMult;
         airJumpsUsed.current += 1;
         jumpQueued.current = 0;
+        triggerJumpWave(nextX, playerPos.current.y, nextZ);
         audioEngine.playNote('A5', '16n');
       }
     }
 
-    // Custom bounce pad launch in Custom matches
     if (bounceCd.current > 0) bounceCd.current -= dt;
     if (!bbfRanked && bounceCd.current <= 0) {
       for (let i = 0; i < bbfObstacles.length; i++) {
@@ -339,6 +455,7 @@ export function BattleBearFlagScene() {
         if (Math.hypot(nextX - obs.x, nextZ - obs.z) < 3.4 && playerPos.current.y <= groundY + 1.4) {
           playerVel.current.y = 22.5;
           bounceCd.current = 0.45;
+          triggerJumpWave(obs.x, groundY, obs.z);
           audioEngine.playBounce();
           addSplatter(obs.x, obs.z, obs.color, 3.4);
           break;
@@ -353,6 +470,7 @@ export function BattleBearFlagScene() {
 
     if (playerPos.current.y <= groundY) {
       if (wasAirborne.current) {
+        triggerJumpWave(playerPos.current.x, groundY, playerPos.current.z);
         addSplatter(playerPos.current.x, playerPos.current.z, BBF_TEAMS[0].color, 1.5 * cubeScale);
       }
       playerPos.current.y = groundY;
@@ -469,11 +587,11 @@ export function BattleBearFlagScene() {
       camera.position.lerp(scratch.targetCam, 0.08);
       camera.lookAt(playerPos.current.x * 0.15, 2.0, playerPos.current.z * 0.15);
     } else if (bbfCameraView === 'close') {
-      scratch.targetCam.set(playerPos.current.x, playerPos.current.y + 11.5, playerPos.current.z + 18.5);
+      const pull = bodyBlocks.length >= 6 ? 3.5 : 0;
+      scratch.targetCam.set(playerPos.current.x, playerPos.current.y + 11.5 + pull * 0.5, playerPos.current.z + 18.5 + pull);
       camera.position.lerp(scratch.targetCam, 0.1);
       camera.lookAt(playerPos.current.x, playerPos.current.y + 1.8, playerPos.current.z - 6.0);
     } else {
-      // 'wide': sweeping heroic stadium view showing vast expanse + Gazebo
       scratch.targetCam.set(
         playerPos.current.x * 0.86,
         playerPos.current.y + 26.0,
@@ -486,65 +604,84 @@ export function BattleBearFlagScene() {
 
   const gazeboY = getHillHeight(0, 0);
   const floodlights: Array<[number, number]> = [
-    [-HALF - 6, -HALF - 6],
-    [HALF + 6, -HALF - 6],
-    [-HALF - 6, HALF + 6],
-    [HALF + 6, HALF + 6],
+    [-HALF - 8, -HALF - 8],
+    [HALF + 8, -HALF - 8],
+    [-HALF - 8, HALF + 8],
+    [HALF + 8, HALF + 8],
   ];
 
   return (
     <group>
-      {/* Theme-Reactive Sky Dome & Distant Horizon Mountains */}
-      <SkyDome topColor={themeColors.top} midColor={themeColors.mid} horizonColor={themeColors.horizon} radius={600} />
-      <fog attach="fog" args={[themeColors.fog, 220, 540]} />
-      <Stars radius={420} depth={80} count={900} factor={4.5} saturation={0.4} fade speed={0.4} />
-      <MountainRing radius={340} count={28} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={55} maxH={115} />
+      {/* Theme-Reactive Sky Dome w/ Sunset Sun Halo, Cloud Ribbons & Distant Dual-Layer Alpine Mountains */}
+      <SkyDome
+        topColor={themeColors.top}
+        midColor={themeColors.mid}
+        horizonColor={themeColors.horizon}
+        sunColor={themeColors.sun}
+        sunDir={[0.45, 0.18, -0.87]}
+        radius={620}
+      />
+      <fog attach="fog" args={[themeColors.fog, 240, 580]} />
+      <Stars radius={440} depth={80} count={950} factor={4.5} saturation={0.4} fade speed={0.4} />
+      <CloudRibbons radius={310} altitude={105} color={themeColors.cloud} opacity={0.16} />
+      <MountainRing radius={350} count={28} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={58} maxH={120} />
 
       <Environment resolution={64} frames={1}>
-        <Lightformer intensity={2.2} color="#fde68a" position={[45, 36, -60]} scale={[70, 22, 1]} />
-        <Lightformer intensity={1.4} color="#7dd3fc" position={[-45, 42, 35]} scale={[70, 22, 1]} />
-        <Lightformer intensity={1.1} color="#fb923c" position={[0, 18, -95]} scale={[100, 18, 1]} />
+        <Lightformer intensity={2.4} color="#fde68a" position={[45, 36, -60]} scale={[75, 22, 1]} />
+        <Lightformer intensity={1.5} color="#7dd3fc" position={[-45, 42, 35]} scale={[75, 22, 1]} />
+        <Lightformer intensity={1.2} color="#fb923c" position={[0, 18, -95]} scale={[105, 18, 1]} />
       </Environment>
 
-      <hemisphereLight args={['#a5b4fc', '#14532d', 0.9]} />
+      <hemisphereLight args={['#a5b4fc', '#14532d', 0.94]} />
       <directionalLight
         position={[65, 95, 70]}
-        intensity={1.9}
+        intensity={1.95}
         color="#ffedd5"
         castShadow
         shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.05}
         shadow-camera-left={-125}
         shadow-camera-right={125}
         shadow-camera-top={125}
         shadow-camera-bottom={-125}
         shadow-camera-far={340}
       />
-      <directionalLight position={[-60, 35, -70]} intensity={0.9} color="#38bdf8" />
-      <pointLight position={[0, 16, 0]} intensity={5.0} distance={85} color="#fde68a" />
+      <directionalLight position={[-60, 35, -70]} intensity={0.95} color="#38bdf8" />
+      <pointLight position={[0, 18, 0]} intensity={5.4} distance={92} color="#fde68a" />
 
-      <Sparkles count={90} scale={[220, 26, 220]} position={[0, 14, 0]} size={4.5} speed={0.3} color="#fde68a" opacity={0.5} />
+      <Sparkles count={100} scale={[220, 28, 220]} position={[0, 14, 0]} size={4.6} speed={0.3} color="#fde68a" opacity={0.52} />
 
       {/* Surrounding Vast Outer Park Apron */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.7, 0]}>
-        <circleGeometry args={[420, 48]} />
+        <circleGeometry args={[440, 48]} />
         <meshStandardMaterial color={themeColors.park} roughness={0.95} />
       </mesh>
 
       {/* Stadium Perimeter Retaining Apron */}
-      <RoundedBox args={[BBF_FIELD_SIZE + 16, 1.4, BBF_FIELD_SIZE + 16]} radius={0.5} position={[0, -0.68, 0]}>
-        <meshStandardMaterial color="#334155" roughness={0.85} />
+      <RoundedBox args={[BBF_FIELD_SIZE + 22, 1.4, BBF_FIELD_SIZE + 22]} radius={0.5} position={[0, -0.68, 0]}>
+        <meshStandardMaterial color="#334155" roughness={0.82} />
       </RoundedBox>
+
+      {/* Tiered Championship Stadium Bleacher Bowl with Alliance LED Fascia & Roof Canopies */}
+      <StadiumBleachers />
 
       {/* Huge 100×100 yd (220×220 world unit) 4-Corner Field with Subtle Gradual Central Hill */}
       <mesh geometry={fieldGeo} receiveShadow>
         <meshStandardMaterial
           map={fieldSet.map}
           bumpMap={fieldSet.bumpMap}
-          bumpScale={0.08}
+          bumpScale={0.09}
           color={themeColors.fieldTint}
-          roughness={0.84}
+          roughness={0.82}
           metalness={0.04}
         />
+      </mesh>
+
+      {/* Dynamic Jump / Landing Shockwave Ring */}
+      <mesh ref={jumpWaveRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, 0]}>
+        <ringGeometry args={[0.72, 1.0, 28]} />
+        <meshBasicMaterial color={BBF_TEAMS[0].color} transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
 
       {/* 4 Corner Genesis Zones (A+B = The Paw, C+D = The Claw) */}
@@ -554,20 +691,20 @@ export function BattleBearFlagScene() {
           <group key={team.letter} position={[team.cornerX, y + 0.12, team.cornerZ]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]}>
               <circleGeometry args={[16.5, 28]} />
-              <meshBasicMaterial color={team.color} transparent opacity={0.24} depthWrite={false} />
+              <meshBasicMaterial color={team.color} transparent opacity={0.26} depthWrite={false} />
             </mesh>
             <mesh rotation={[-Math.PI / 2, 0, 0]}>
               <ringGeometry args={[15.8, 17.2, 28]} />
-              <meshBasicMaterial color={team.color} transparent opacity={0.92} side={THREE.DoubleSide} />
+              <meshBasicMaterial color={team.color} transparent opacity={0.95} side={THREE.DoubleSide} />
             </mesh>
             {/* Tall Corner Flag Banner Pole */}
             <mesh position={[Math.sign(team.cornerX) * 12.5, 7.5, Math.sign(team.cornerZ) * 12.5]}>
               <cylinderGeometry args={[0.28, 0.36, 15.0, 8]} />
-              <meshStandardMaterial color="#e2e8f0" metalness={0.7} roughness={0.3} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.78} roughness={0.25} />
             </mesh>
             <mesh position={[Math.sign(team.cornerX) * 9.8, 13.0, Math.sign(team.cornerZ) * 12.5]}>
               <boxGeometry args={[5.4, 2.8, 0.18]} />
-              <meshStandardMaterial color={team.color} emissive={team.color} emissiveIntensity={0.48} />
+              <meshStandardMaterial color={team.color} emissive={team.color} emissiveIntensity={0.58} />
             </mesh>
           </group>
         );
@@ -582,35 +719,47 @@ export function BattleBearFlagScene() {
       {/* Sideline Perimeter Boards */}
       <mesh position={[0, 1.0, -HALF - 1.0]}>
         <boxGeometry args={[BBF_FIELD_SIZE + 3.0, 2.0, 1.0]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.65} />
+        <meshStandardMaterial color="#1e293b" roughness={0.62} />
       </mesh>
       <mesh position={[0, 1.0, HALF + 1.0]}>
         <boxGeometry args={[BBF_FIELD_SIZE + 3.0, 2.0, 1.0]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.65} />
+        <meshStandardMaterial color="#1e293b" roughness={0.62} />
       </mesh>
       <mesh position={[-HALF - 1.0, 1.0, 0]}>
         <boxGeometry args={[1.0, 2.0, BBF_FIELD_SIZE + 3.0]} />
-        <meshStandardMaterial color="#38bdf8" roughness={0.45} emissive="#0284c7" emissiveIntensity={0.22} />
+        <meshStandardMaterial color="#38bdf8" roughness={0.4} emissive="#0284c7" emissiveIntensity={0.28} />
       </mesh>
       <mesh position={[HALF + 1.0, 1.0, 0]}>
         <boxGeometry args={[1.0, 2.0, BBF_FIELD_SIZE + 3.0]} />
-        <meshStandardMaterial color="#f43f5e" roughness={0.45} emissive="#be123c" emissiveIntensity={0.22} />
+        <meshStandardMaterial color="#f43f5e" roughness={0.4} emissive="#be123c" emissiveIntensity={0.28} />
       </mesh>
 
-      {/* 4 Towering Stadium Floodlight Pylons */}
+      {/* 4 Towering Stadium Floodlight Pylons with Soft Volumetric Light Cones */}
       {floodlights.map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
-          <mesh position={[0, 22.0, 0]}>
-            <cylinderGeometry args={[0.6, 0.95, 44.0, 8]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.82} roughness={0.28} />
+          <mesh position={[0, 22.5, 0]}>
+            <cylinderGeometry args={[0.62, 1.0, 45.0, 8]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.84} roughness={0.26} />
           </mesh>
-          <group position={[0, 44.5, 0]} rotation={[0, Math.atan2(-lx, -lz), 0]}>
-            <RoundedBox args={[9.5, 3.8, 1.2]} radius={0.2}>
-              <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.3} />
+          <group position={[0, 45.0, 0]} rotation={[0, Math.atan2(-lx, -lz), 0]}>
+            <RoundedBox args={[10.2, 4.0, 1.3]} radius={0.2}>
+              <meshStandardMaterial color="#1e293b" metalness={0.72} roughness={0.28} />
             </RoundedBox>
-            <mesh position={[0, 0, 0.7]}>
-              <planeGeometry args={[8.4, 3.0]} />
+            <mesh position={[0, 0, 0.72]}>
+              <planeGeometry args={[9.0, 3.1]} />
               <meshBasicMaterial color="#fef08a" />
+            </mesh>
+            {/* Volumetric Additive Floodlight Shaft angling toward center turf */}
+            <mesh position={[0, -21, 24]} rotation={[-0.78, 0, 0]}>
+              <coneGeometry args={[18, 56, 16, 1, true]} />
+              <meshBasicMaterial
+                color={themeColors.beam}
+                transparent
+                opacity={0.055}
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+                side={THREE.DoubleSide}
+              />
             </mesh>
           </group>
         </group>
@@ -619,19 +768,19 @@ export function BattleBearFlagScene() {
       {/* Isolated Reactive Color Splashes (zero re-renders of scene!) */}
       <BbfSplatterLayer />
 
-      {/* Grand Ornate Union Zone Gazebo crowning the center of the hill */}
+      {/* Grand Ornate Union Zone Gazebo crowning the center of the hill w/ Golden Beacon */}
       <group position={[0, gazeboY, 0]} scale={[2.1, 2.1, 2.1]}>
         <mesh position={[0, 0.08, 0]} receiveShadow>
           <cylinderGeometry args={[4.6, 4.9, 0.28, 8]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.78} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.75} />
         </mesh>
         <mesh position={[0, 0.32, 0]} receiveShadow>
           <cylinderGeometry args={[3.95, 4.15, 0.28, 8]} />
-          <meshStandardMaterial color="#f8fafc" roughness={0.55} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.5} />
         </mesh>
         <mesh position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[3.38, 3.86, 28]} />
-          <meshBasicMaterial color="#fde047" transparent opacity={0.92} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#fde047" transparent opacity={0.95} side={THREE.DoubleSide} />
         </mesh>
         {Array.from({ length: 8 }).map((_, i) => {
           const ang = (i / 8) * Math.PI * 2;
@@ -639,65 +788,103 @@ export function BattleBearFlagScene() {
             <group key={i}>
               <mesh position={[Math.cos(ang) * 3.35, 0.65, Math.sin(ang) * 3.35]}>
                 <boxGeometry args={[0.38, 0.42, 0.38]} />
-                <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
+                <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
               </mesh>
               <mesh position={[Math.cos(ang) * 3.35, 2.35, Math.sin(ang) * 3.35]}>
                 <cylinderGeometry args={[0.14, 0.17, 3.1, 8]} />
-                <meshStandardMaterial color="#f8fafc" roughness={0.42} />
+                <meshStandardMaterial color="#f8fafc" roughness={0.38} />
               </mesh>
             </group>
           );
         })}
         <mesh position={[0, 3.92, 0]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[3.65, 0.14, 8, 8]} />
-          <meshStandardMaterial color="#f59e0b" metalness={0.85} roughness={0.22} />
+          <meshStandardMaterial color="#f59e0b" metalness={0.88} roughness={0.18} />
         </mesh>
         <mesh position={[0, 4.95, 0]} castShadow>
           <coneGeometry args={[4.75, 2.1, 8]} />
-          <meshStandardMaterial map={roofTex} roughness={0.48} metalness={0.18} />
+          <meshStandardMaterial map={roofTex} roughness={0.44} metalness={0.22} />
         </mesh>
         <mesh position={[0, 6.2, 0]}>
           <coneGeometry args={[1.65, 1.1, 8]} />
-          <meshStandardMaterial color="#facc15" metalness={0.88} roughness={0.2} />
+          <meshStandardMaterial color="#facc15" metalness={0.9} roughness={0.18} />
         </mesh>
         <mesh position={[0, 3.25, 0]}>
-          <octahedronGeometry args={[0.42, 0]} />
-          <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.6} />
+          <octahedronGeometry args={[0.48, 0]} />
+          <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.8} />
         </mesh>
         <mesh position={[0, 7.15, 0]}>
           <cylinderGeometry args={[0.06, 0.08, 1.8, 6]} />
-          <meshStandardMaterial color="#fbbf24" metalness={0.92} roughness={0.18} />
+          <meshStandardMaterial color="#fbbf24" metalness={0.94} roughness={0.16} />
         </mesh>
         <mesh ref={gazeboFlagRef} position={[0.55, 7.65, 0]}>
           <boxGeometry args={[1.1, 0.56, 0.06]} />
-          <meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.45} />
+          <meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.55} />
+        </mesh>
+        {/* Subtle Golden Vertical Union Zone Landmark Beacon */}
+        <mesh position={[0, 14.5, 0]}>
+          <cylinderGeometry args={[0.4, 2.4, 22, 14, 1, true]} />
+          <meshBasicMaterial
+            color="#facc15"
+            transparent
+            opacity={0.09}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
         </mesh>
       </group>
 
-      {/* Custom Map Obstacles (Hidden in Ranked Matches!) */}
+      {/* Upgraded Custom Map Obstacles (Hidden in Ranked Matches!) */}
       {!bbfRanked &&
         bbfObstacles.map((obs) => {
           const y = getHillHeight(obs.x, obs.z);
           if (obs.kind === 'bounce') {
             return (
-              <mesh key={obs.id} position={[obs.x, y + 0.55, obs.z]}>
-                <cylinderGeometry args={[2.5, 2.8, 1.1, 14]} />
-                <meshStandardMaterial color={obs.color} emissive={obs.color} emissiveIntensity={0.45} roughness={0.25} />
-              </mesh>
+              <group key={obs.id} position={[obs.x, y, obs.z]}>
+                <mesh position={[0, 0.45, 0]}>
+                  <cylinderGeometry args={[2.5, 2.9, 0.9, 16]} />
+                  <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
+                </mesh>
+                <mesh position={[0, 0.98, 0]}>
+                  <cylinderGeometry args={[2.1, 2.1, 0.22, 16]} />
+                  <meshStandardMaterial color={obs.color} emissive={obs.color} emissiveIntensity={0.85} roughness={0.2} />
+                </mesh>
+                <mesh position={[0, 1.75, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                  <torusGeometry args={[2.0, 0.1, 8, 24]} />
+                  <meshBasicMaterial color={obs.color} transparent opacity={0.75} />
+                </mesh>
+              </group>
             );
           }
           if (obs.kind === 'wall') {
             return (
-              <RoundedBox key={obs.id} args={[10.0, 3.4, 1.8]} radius={0.22} position={[obs.x, y + 1.7, obs.z]}>
-                <meshStandardMaterial color={obs.color} roughness={0.45} />
-              </RoundedBox>
+              <group key={obs.id} position={[obs.x, y, obs.z]}>
+                <RoundedBox args={[10.2, 3.4, 1.9]} radius={0.22} position={[0, 1.7, 0]}>
+                  <meshStandardMaterial color="#1e293b" roughness={0.52} metalness={0.3} />
+                </RoundedBox>
+                <mesh position={[0, 2.4, 0]}>
+                  <boxGeometry args={[10.35, 0.48, 2.02]} />
+                  <meshStandardMaterial color={obs.color} emissive={obs.color} emissiveIntensity={0.65} />
+                </mesh>
+              </group>
             );
           }
           return (
-            <mesh key={obs.id} position={[obs.x, y + 3.0, obs.z]}>
-              <cylinderGeometry args={[1.6, 2.0, 6.0, 8]} />
-              <meshStandardMaterial color={obs.color} roughness={0.4} metalness={0.2} />
-            </mesh>
+            <group key={obs.id} position={[obs.x, y, obs.z]}>
+              <mesh position={[0, 0.4, 0]}>
+                <cylinderGeometry args={[2.1, 2.35, 0.8, 8]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
+              </mesh>
+              <mesh position={[0, 3.2, 0]}>
+                <cylinderGeometry args={[1.55, 1.85, 5.4, 8]} />
+                <meshPhysicalMaterial color={obs.color} roughness={0.24} metalness={0.25} clearcoat={0.8} />
+              </mesh>
+              <mesh position={[0, 6.2, 0]}>
+                <octahedronGeometry args={[1.0, 0]} />
+                <meshStandardMaterial color={obs.color} emissive={obs.color} emissiveIntensity={0.85} />
+              </mesh>
+            </group>
           );
         })}
 
@@ -725,7 +912,7 @@ export function BattleBearFlagScene() {
         </group>
       ))}
 
-      {/* Player Cubivore Bear Creature (Team A — The Paw) */}
+      {/* Player Freeform 1–9 Block Articulated Cubivore Bear Creature (Team A — The Paw) */}
       <group ref={playerGroup} position={[-82, getHillHeight(-82, 82), 82]}>
         <BearCharacter
           imageUrl={selectedBear.imageUrl}

@@ -2,11 +2,18 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { BearPalette, CubeMaterial } from '../../types';
-import { getCubivoreGait, type CubivoreBlock, type CubivoreSlot } from '../../lib/cubivore';
 import {
+  analyzeSkeleton,
+  getCubivoreGait,
+  type CubivoreBlock,
+  type SkeletonTreeNode,
+} from '../../lib/cubivore';
+import {
+  createGemstoneBump,
   createHammeredMetalBump,
   createNebulaTexture,
   createWatercolorTexture,
+  createWoodBump,
   createWoodTexture,
 } from './ProceduralTextures';
 
@@ -16,10 +23,12 @@ const CORNER_RADIUS_RATIO = 0.032; // Minimal rounded corner/edge border (3.2% o
 const textureCache = new Map<string, Promise<THREE.Texture | null>>();
 const resolvedTextureCache = new Map<string, THREE.Texture | null>();
 const watercolorCache = new Map<string, THREE.CanvasTexture>();
-const borderMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
+const borderMaterialCache = new Map<string, THREE.Material>();
 const portraitMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
 
 let sharedMetalBump: THREE.CanvasTexture | null = null;
+let sharedGemBump: THREE.CanvasTexture | null = null;
+let sharedWoodBump: THREE.CanvasTexture | null = null;
 let sharedWoodTex: THREE.CanvasTexture | null = null;
 let sharedNebulaTex: THREE.CanvasTexture | null = null;
 let sharedUnitFramedCubeGeo: THREE.BufferGeometry | null = null;
@@ -32,18 +41,30 @@ let sharedRoleGemGeo: THREE.OctahedronGeometry | null = null;
 let sharedFlagPoleGeo: THREE.CylinderGeometry | null = null;
 let sharedFlagClothGeo: THREE.BoxGeometry | null = null;
 let sharedAuraGeo: THREE.SphereGeometry | null = null;
+let sharedJointGeo: THREE.SphereGeometry | null = null;
 let sharedFlagPoleMat: THREE.MeshStandardMaterial | null = null;
+let sharedJointMat: THREE.MeshStandardMaterial | null = null;
 
 function getSharedGeos() {
-  if (!sharedShadowGeo) sharedShadowGeo = new THREE.CircleGeometry(0.62, 16);
-  if (!sharedTeamRingGeo) sharedTeamRingGeo = new THREE.RingGeometry(0.62, 0.78, 20);
+  if (!sharedShadowGeo) sharedShadowGeo = new THREE.CircleGeometry(0.64, 18);
+  if (!sharedTeamRingGeo) sharedTeamRingGeo = new THREE.RingGeometry(0.62, 0.78, 22);
   if (!sharedPlayerRingGeo) sharedPlayerRingGeo = new THREE.RingGeometry(0.84, 0.98, 24);
   if (!sharedRoleGemGeo) sharedRoleGemGeo = new THREE.OctahedronGeometry(0.36, 0);
   if (!sharedFlagPoleGeo) sharedFlagPoleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.5, 6);
   if (!sharedFlagClothGeo) sharedFlagClothGeo = new THREE.BoxGeometry(0.95, 0.55, 0.06);
   if (!sharedAuraGeo) sharedAuraGeo = new THREE.SphereGeometry(0.95, 14, 14);
+  if (!sharedJointGeo) sharedJointGeo = new THREE.SphereGeometry(0.24, 10, 8);
   if (!sharedFlagPoleMat) {
-    sharedFlagPoleMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.85, roughness: 0.2 });
+    sharedFlagPoleMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.88, roughness: 0.18 });
+  }
+  if (!sharedJointMat) {
+    sharedJointMat = new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      metalness: 0.72,
+      roughness: 0.25,
+      emissive: new THREE.Color('#38bdf8'),
+      emissiveIntensity: 0.35,
+    });
   }
   return {
     shadowGeo: sharedShadowGeo,
@@ -53,13 +74,25 @@ function getSharedGeos() {
     flagPoleGeo: sharedFlagPoleGeo,
     flagClothGeo: sharedFlagClothGeo,
     auraGeo: sharedAuraGeo,
+    jointGeo: sharedJointGeo,
     flagPoleMat: sharedFlagPoleMat,
+    jointMat: sharedJointMat,
   };
 }
 
 function getSharedMetalBump(): THREE.CanvasTexture {
   if (!sharedMetalBump) sharedMetalBump = createHammeredMetalBump();
   return sharedMetalBump;
+}
+
+function getSharedGemBump(): THREE.CanvasTexture {
+  if (!sharedGemBump) sharedGemBump = createGemstoneBump();
+  return sharedGemBump;
+}
+
+function getSharedWoodBump(): THREE.CanvasTexture {
+  if (!sharedWoodBump) sharedWoodBump = createWoodBump();
+  return sharedWoodBump;
 }
 
 function getSharedWoodTex(): THREE.CanvasTexture {
@@ -88,7 +121,7 @@ function getSharedWatercolorTex(primary: string, accent: string): THREE.CanvasTe
  *   - Group 0: Rounded cube borders, corners & beveled edges (wood, gemstone, gold, silver, etc.)
  *   - Group 1: Six flush full-face bear portrait quads with exact [0..1] UVs (zero cropping, zero occlusion)
  */
-function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
+export function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
   if (sharedUnitFramedCubeGeo) return sharedUnitFramedCubeGeo;
 
   const half = 0.5;
@@ -168,7 +201,6 @@ function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
 
     for (let iy = 0; iy < n; iy++) {
       for (let ix = 0; ix < n; ix++) {
-        // Leave the entire flat face [-inner, +inner] open for the flush full-bleed portrait quad
         if (ix === 2 && iy === 2) continue;
         const v00 = gridIdx[iy][ix];
         const v10 = gridIdx[iy][ix + 1];
@@ -205,63 +237,81 @@ function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/** Globally pooled high-craft PBR border materials (clearcoat, iridescence, facet/wood/metal bumps). */
 function getPooledBorderMaterial(
   materialMode: CubeMaterial,
   primary: string,
   accent: string,
   glow: string,
   teamColor?: string
-): THREE.MeshStandardMaterial {
+): THREE.Material {
   const effectiveColor = materialMode === 'auto' ? teamColor || accent : primary;
   const key = `${materialMode}|${effectiveColor}|${accent}|${glow}`;
   const existing = borderMaterialCache.get(key);
   if (existing) return existing;
 
   const metalBump = getSharedMetalBump();
-  let mat: THREE.MeshStandardMaterial;
+  let mat: THREE.Material;
 
   switch (materialMode) {
     case 'gold':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: '#fbbf24',
-        metalness: 0.94,
-        roughness: 0.16,
+        metalness: 0.96,
+        roughness: 0.14,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 1.5,
         bumpMap: metalBump,
-        bumpScale: 0.025,
+        bumpScale: 0.024,
         emissive: new THREE.Color('#92400e'),
-        emissiveIntensity: 0.18,
+        emissiveIntensity: 0.22,
       });
       break;
     case 'silver':
-      mat = new THREE.MeshStandardMaterial({
-        color: '#f1f5f9',
-        metalness: 0.96,
-        roughness: 0.14,
+      mat = new THREE.MeshPhysicalMaterial({
+        color: '#f8fafc',
+        metalness: 0.98,
+        roughness: 0.11,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 1.6,
         bumpMap: metalBump,
-        bumpScale: 0.02,
+        bumpScale: 0.018,
         emissive: new THREE.Color('#475569'),
-        emissiveIntensity: 0.12,
+        emissiveIntensity: 0.14,
       });
       break;
     case 'gemstone':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: accent,
-        metalness: 0.34,
-        roughness: 0.06,
+        metalness: 0.24,
+        roughness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        iridescence: 0.85,
+        iridescenceIOR: 1.45,
+        envMapIntensity: 1.65,
+        bumpMap: getSharedGemBump(),
+        bumpScale: 0.03,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
         emissive: new THREE.Color(glow),
-        emissiveIntensity: 0.58,
+        emissiveIntensity: 0.65,
       });
       break;
     case 'nebula':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         map: getSharedNebulaTex(),
         color: '#ffffff',
         metalness: 0.28,
-        roughness: 0.22,
+        roughness: 0.18,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.1,
+        iridescence: 0.68,
+        envMapIntensity: 1.4,
         emissive: new THREE.Color('#7c3aed'),
-        emissiveIntensity: 0.52,
+        emissiveIntensity: 0.56,
       });
       break;
     case 'watercolor':
@@ -269,51 +319,61 @@ function getPooledBorderMaterial(
         map: getSharedWatercolorTex(primary, accent),
         color: '#ffffff',
         metalness: 0.02,
-        roughness: 0.9,
+        roughness: 0.88,
       });
       break;
     case 'wood':
       mat = new THREE.MeshStandardMaterial({
         map: getSharedWoodTex(),
+        bumpMap: getSharedWoodBump(),
+        bumpScale: 0.026,
         color: '#e5b176',
         metalness: 0.04,
-        roughness: 0.82,
+        roughness: 0.78,
       });
       break;
     case 'water':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: '#38bdf8',
-        metalness: 0.12,
-        roughness: 0.06,
+        metalness: 0.08,
+        roughness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.65,
         transparent: true,
-        opacity: 0.84,
+        opacity: 0.86,
         emissive: new THREE.Color('#0284c7'),
-        emissiveIntensity: 0.28,
+        emissiveIntensity: 0.34,
       });
       break;
     case 'elemental':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: accent,
         metalness: 0.22,
-        roughness: 0.26,
+        roughness: 0.2,
+        clearcoat: 0.55,
         emissive: new THREE.Color(glow),
-        emissiveIntensity: 0.68,
+        emissiveIntensity: 0.75,
       });
       break;
     case 'metal':
       mat = new THREE.MeshStandardMaterial({
-        color: '#94a3b8',
-        metalness: 0.88,
-        roughness: 0.22,
+        color: '#cbd5e1',
+        metalness: 0.9,
+        roughness: 0.2,
+        envMapIntensity: 1.35,
         bumpMap: metalBump,
-        bumpScale: 0.022,
+        bumpScale: 0.024,
       });
       break;
     case 'gloss':
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshPhysicalMaterial({
         color: accent,
-        metalness: 0.18,
-        roughness: 0.08,
+        metalness: 0.16,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 1.45,
       });
       break;
     case 'matte':
@@ -326,10 +386,11 @@ function getPooledBorderMaterial(
     default:
       mat = new THREE.MeshStandardMaterial({
         color: teamColor || accent,
-        metalness: 0.18,
-        roughness: 0.38,
+        metalness: 0.2,
+        roughness: 0.34,
+        envMapIntensity: 1.2,
         emissive: new THREE.Color(teamColor || primary),
-        emissiveIntensity: 0.1,
+        emissiveIntensity: 0.14,
       });
       break;
   }
@@ -352,8 +413,9 @@ function getPooledPortraitMaterial(
   const mat = new THREE.MeshStandardMaterial({
     map: faceTexture || undefined,
     color: faceTexture ? '#ffffff' : fallbackPrimary,
-    roughness: 0.32,
+    roughness: 0.28,
     metalness: 0.04,
+    envMapIntensity: 0.92,
     emissive: isAnimated ? new THREE.Color(glow) : new THREE.Color('#000000'),
     emissiveIntensity: isAnimated ? 0.22 : 0,
   });
@@ -417,7 +479,7 @@ function nearestCardinal(v: THREE.Vector3, out: THREE.Vector3, exclude?: THREE.V
   out.copy(CARDINAL_AXES[bestIdx]);
 }
 
-/** Single pooled rounded material-bordered 6-sided bear cube mesh used both solo and inside Cubivore bodies. */
+/** Single pooled rounded material-bordered 6-sided bear cube mesh used both solo and inside articulated skeletons. */
 const BearCubeMesh = memo(function BearCubeMesh({
   imageUrl,
   materialMode,
@@ -487,6 +549,76 @@ const BearCubeMesh = memo(function BearCubeMesh({
   );
 });
 
+/**
+ * Recursive hierarchical skeletal node!
+ * Each child pivots around the exact shared face midpoint with its parent (`0.5 * dir * S`),
+ * so attached faces NEVER detach or float apart while every block independently animates in 3D.
+ */
+const SkeletonNodeRenderer = memo(function SkeletonNodeRenderer({
+  node,
+  cubeSize,
+  palette,
+  teamColor,
+  castShadow,
+  jointRefs,
+}: {
+  node: SkeletonTreeNode;
+  cubeSize: number;
+  palette: BearPalette;
+  teamColor?: string;
+  castShadow: boolean;
+  jointRefs: React.MutableRefObject<Record<string, THREE.Group | null>>;
+}) {
+  const sharedGeos = useMemo(() => getSharedGeos(), []);
+  const [dx, dy, dz] = node.dirFromParent;
+  const isCore = node.depth === 0;
+  const halfStep = cubeSize * 0.5;
+  const pivotPos: [number, number, number] = isCore ? [0, 0, 0] : [dx * halfStep, dy * halfStep, dz * halfStep];
+  const centerOffset: [number, number, number] = isCore ? [0, 0, 0] : [dx * halfStep, dy * halfStep, dz * halfStep];
+
+  return (
+    <group
+      position={pivotPos}
+      ref={(el) => {
+        jointRefs.current[node.block.id] = el;
+      }}
+    >
+      {/* Sleek articulated hinge bead seated at the parent-child joint seam */}
+      {!isCore && (
+        <mesh
+          geometry={sharedGeos.jointGeo}
+          material={sharedGeos.jointMat}
+          scale={[cubeSize * 0.52, cubeSize * 0.52, cubeSize * 0.52]}
+        />
+      )}
+
+      {/* Child cube centered 0.5*S beyond the hinge + recursive descendants */}
+      <group position={centerOffset}>
+        <BearCubeMesh
+          imageUrl={node.block.bear.imageUrl}
+          materialMode={node.block.material}
+          palette={palette}
+          teamColor={isCore ? teamColor : undefined}
+          isAnimated={node.block.bear.isAnimated}
+          size={cubeSize}
+          castShadow={castShadow && (isCore || node.depth === 1)}
+        />
+        {node.children.map((child) => (
+          <SkeletonNodeRenderer
+            key={child.block.id}
+            node={child}
+            cubeSize={cubeSize}
+            palette={palette}
+            teamColor={teamColor}
+            castShadow={castShadow}
+            jointRefs={jointRefs}
+          />
+        ))}
+      </group>
+    </group>
+  );
+});
+
 export interface AutoHopConfig {
   period: number;
   phase: number;
@@ -506,21 +638,21 @@ interface BearCharacterProps {
   isFlagBear?: boolean;
   isPlayer?: boolean;
   castShadow?: boolean;
-  /** Optional Cubivore body assembly (1–6 attached bear cubes); when >1 block, switches to distinct Cubivore gaits! */
+  /** Optional freeform 1–9 block articulated Cubivore skeleton. */
   bodyBlocks?: CubivoreBlock[];
   /** Optional ref supplying the player's height above terrain for jump arc, drop shadow, and squash/stretch. */
   airHeightRef?: React.MutableRefObject<number>;
-  /** Optional ref indicating active Shift Dash / Cubivore Pounce-Chomp. */
+  /** Optional ref indicating active Shift Dash / Cubivore Chomp-Lunge. */
   isDashingRef?: React.MutableRefObject<boolean>;
   /** Optional periodic jump config for roaming NPC / Boss blocks. */
   autoHop?: AutoHopConfig;
 }
 
 /**
- * Cubivore-inspired Bear Cube Creature!
- * - 1 Bear Block: Pure 6-sided slightly-rounded tumbling roller cube with material borders.
- * - 2–6 Bear Blocks: Attached Cubivore creature whose gait & animation evolve by body shape:
- *     Loping Inchworm / Waddling Totem / Blocky Strider / Quadruped Beast / Apex Colossus!
+ * Cubivore-inspired Articulated Bear Cube Creature!
+ * - 1 Bear Block: Pure 6-sided slightly-rounded tumbling roller cube with minimal PBR material borders.
+ * - 2–9 Bear Blocks: Freeform connected 3D hierarchical skeleton — moves as a united creature while
+ *   every attached Bear Block independently animates by its anatomical role (Leg, Wing, Tail, Neck, Crest)!
  */
 export const BearCharacter = memo(function BearCharacter({
   imageUrl,
@@ -542,24 +674,30 @@ export const BearCharacter = memo(function BearCharacter({
   const jumpLiftRef = useRef<THREE.Group>(null);
   const soloCubeRef = useRef<THREE.Group>(null);
   const creatureRootRef = useRef<THREE.Group>(null);
-  const slotRefs = useRef<Partial<Record<CubivoreSlot, THREE.Group | null>>>({});
+  const jointRefs = useRef<Record<string, THREE.Group | null>>({});
   const shadowRef = useRef<THREE.Mesh>(null);
   const badgeRef = useRef<THREE.Group>(null);
   const flagBannerRef = useRef<THREE.Mesh>(null);
 
-  const isMulti = Boolean(bodyBlocks && bodyBlocks.length > 1);
+  const blockCount = bodyBlocks?.length ?? 1;
+  const isMulti = blockCount > 1;
+  const skel = useMemo(() => (bodyBlocks && bodyBlocks.length > 0 ? analyzeSkeleton(bodyBlocks) : null), [bodyBlocks]);
   const gait = useMemo(() => (bodyBlocks ? getCubivoreGait(bodyBlocks) : null), [bodyBlocks]);
-  const hasSideLimbs = Boolean(bodyBlocks?.some((b) => b.slot === 'left' || b.slot === 'right'));
-  const hasTop = Boolean(bodyBlocks?.some((b) => b.slot === 'top'));
 
-  // Slightly sleeker per-block size when multi-block so 4–6 bear beasts read cleanly
-  const cubeSize = (isMulti ? 1.85 : 2.2) * scale;
-  const footprintScale = isMulti ? cubeSize * (hasSideLimbs ? 1.55 : 1.28) : cubeSize;
-  const badgeBaseY = cubeSize * (hasTop ? 2.55 : isMulti ? 1.9 : 1.48);
+  // Scale block size gently as creatures grow up to 9 blocks so massive shapes read cleanly
+  const baseCubeSize = !isMulti ? 2.2 : blockCount <= 4 ? 1.85 : blockCount <= 7 ? 1.65 : 1.5;
+  const cubeSize = baseCubeSize * scale;
+
+  // Ground clearance so lowest blocks (even gy = -1 or -2 feet) sit flush on the terrain
+  const baseCoreY = skel && isMulti ? (-skel.minGy + 0.5) * cubeSize : cubeSize * 0.5;
+  const maxSpanXZ = skel && isMulti ? Math.max(skel.spanX, skel.spanZ) : 1;
+  const footprintScale = isMulti ? cubeSize * (0.95 + maxSpanXZ * 0.34) : cubeSize;
+  const topBlocksAboveGround = skel && isMulti ? skel.maxGy - skel.minGy + 1 : 1;
+  const badgeBaseY = cubeSize * (topBlocksAboveGround + 0.62);
 
   const sharedGeos = useMemo(() => getSharedGeos(), []);
 
-  // Rolling & Cubivore gait kinematics state (zero per-frame allocations)
+  // Rolling & articulated skeleton kinematics state (zero per-frame allocations)
   const initializedRef = useRef(false);
   const prevXRef = useRef(0);
   const prevZRef = useRef(0);
@@ -591,18 +729,16 @@ export const BearCharacter = memo(function BearCharacter({
     const delta = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
 
-    // Determine current jump altitude above ground
     let airHeight = airHeightRef ? Math.max(0, airHeightRef.current) : 0;
     if (!airHeightRef && autoHop) {
       const dur = autoHop.duration ?? 0.62;
-      const cycle = ((t + autoHop.phase) % autoHop.period + autoHop.period) % autoHop.period;
+      const cycle = (((t + autoHop.phase) % autoHop.period) + autoHop.period) % autoHop.period;
       if (cycle < dur) {
         const u = cycle / dur;
         airHeight = 4 * autoHop.height * u * (1 - u);
       }
     }
 
-    // Expressive stretch on takeoff and squash on landing
     const prevAir = prevAirRef.current;
     if (prevAir <= 0.04 && airHeight > 0.04) {
       squashYRef.current = 1.18;
@@ -662,8 +798,8 @@ export const BearCharacter = memo(function BearCharacter({
 
         soloCubeRef.current.position.y = liftY;
         soloCubeRef.current.quaternion.copy(rollQuat.current);
-      } else if (isMulti && creatureRootRef.current) {
-        // === 2–6 BEAR MODE: Distinct Cubivore Creature Gaits! ===
+      } else if (isMulti && skel && creatureRootRef.current) {
+        // === 2–9 BEAR MODE: Hierarchical Independently-Animated Skeleton! ===
         const moving = dist > 0.001 && dist < 16;
         if (moving) {
           const targetYaw = Math.atan2(dx, dz);
@@ -671,7 +807,7 @@ export const BearCharacter = memo(function BearCharacter({
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           yawRef.current += diff * Math.min(1, delta * 14);
-          stridePhaseRef.current += dist * (2.5 / cubeSize);
+          stridePhaseRef.current += dist * (2.6 / cubeSize);
         }
         moveBlendRef.current = THREE.MathUtils.lerp(moveBlendRef.current, moving ? 1 : 0, Math.min(1, delta * 10));
 
@@ -679,107 +815,87 @@ export const BearCharacter = memo(function BearCharacter({
         const phase = stridePhaseRef.current;
         const s = Math.sin(phase);
         const c = Math.cos(phase);
-        const idleBreath = Math.sin(t * 2.8) * 0.04;
+        const airborne = airHeight > 0.14;
         const dashing = Boolean(isDashingRef?.current && moving);
         const gaitId = gait?.id ?? 'loper';
         const S = cubeSize;
 
-        // Core center height: elevated on chunky Cubivore limb blocks when Left/Right limbs exist
-        const baseCoreY = hasSideLimbs ? S * 0.8 : S * 0.5;
-        const coreGrp = slotRefs.current.core;
-        const hindGrp = slotRefs.current.hind;
-        const leftGrp = slotRefs.current.left;
-        const rightGrp = slotRefs.current.right;
-        const topGrp = slotRefs.current.top;
-        const frontGrp = slotRefs.current.front;
+        // United creature root locomotion (bounce, gait lean, takeoff/dash pitch)
+        const bounceAmp =
+          gaitId === 'serpent' ? 0.1 : gaitId === 'totem' ? 0.34 : gaitId === 'winged' ? 0.2 : 0.24;
+        const strideBounce = Math.abs(s) * bounceAmp * S * mb;
+        const airPitch = airborne ? (gaitId === 'winged' ? -0.14 : -0.2) : dashing ? 0.16 : 0;
+        const serpentWeave = gaitId === 'serpent' ? s * 0.18 * mb : 0;
+        const bodyRoll =
+          gaitId === 'totem' ? s * 0.22 * mb : gaitId === 'walker' ? s * 0.08 * mb : s * 0.12 * mb;
+        const bodyPitch =
+          airPitch + (gaitId === 'loper' ? c * 0.2 * mb : Math.cos(phase * 2) * 0.08 * mb);
 
-        creatureRootRef.current.rotation.y = yawRef.current;
-        // Tilt nose up during climb / forward on pounce-dash
-        const airPitch = airHeight > 0.12 ? -0.18 : dashing ? 0.16 : 0;
+        creatureRootRef.current.position.y = baseCoreY + strideBounce + Math.sin(t * 2.8) * 0.035 * S;
+        creatureRootRef.current.rotation.set(bodyPitch, yawRef.current + serpentWeave, bodyRoll);
 
-        if (gaitId === 'loper') {
-          // 2-Bear Loping Inchworm: springy accordion bounding!
-          const hop = Math.abs(s) * 0.42 * S * mb;
-          creatureRootRef.current.position.y = baseCoreY + hop;
-          creatureRootRef.current.rotation.x = airPitch + c * 0.24 * mb;
-          creatureRootRef.current.rotation.z = s * 0.06 * mb;
+        // Animate EVERY block in the 1–9 block skeleton independently around its parent-child hinge!
+        const nodes = skel.nodes;
+        for (let i = 0; i < nodes.length; i++) {
+          const node = nodes[i];
+          const grp = jointRefs.current[node.block.id];
+          if (!grp) continue;
 
-          if (coreGrp) {
-            coreGrp.position.set(0, idleBreath, 0);
-            coreGrp.rotation.set(0, 0, 0);
-          }
-          if (hindGrp) {
-            // Accordion pull-in and spring-out kick!
-            hindGrp.position.set(0, Math.max(0, s) * 0.26 * S * mb, -S * (0.98 - Math.abs(s) * 0.24 * mb));
-            hindGrp.rotation.set(-c * 0.36 * mb, 0, 0);
-          }
-          if (frontGrp) {
-            frontGrp.position.set(0, Math.max(0, -s) * 0.2 * S * mb, S * (0.98 + (dashing ? 0.24 : Math.max(0, -s) * 0.16 * mb)));
-            frontGrp.rotation.set(c * 0.26 * mb + (dashing ? 0.24 : 0), 0, 0);
-          }
-        } else if (gaitId === 'totem') {
-          // 2-Bear Waddling Totem: dramatic side-to-side sway & high bouncy hops!
-          const waddleHop = Math.abs(c) * 0.36 * S * mb;
-          creatureRootRef.current.position.y = baseCoreY + waddleHop;
-          creatureRootRef.current.rotation.x = airPitch;
-          creatureRootRef.current.rotation.z = s * 0.26 * mb;
+          const [gx, , gz] = node.block.coord;
+          const depth = node.depth;
+          const sideSign = gx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(gx);
 
-          if (coreGrp) {
-            coreGrp.position.set(0, idleBreath, 0);
-            coreGrp.rotation.set(0, 0, 0);
-          }
-          if (topGrp) {
-            topGrp.position.set(0, S * 0.98 + idleBreath * 1.4, 0);
-            topGrp.rotation.set(0, 0, Math.sin(phase - 0.7) * 0.3 * mb);
-          }
-        } else {
-          // Blocky Strider / Quadruped Beast / Apex Colossus (Limb-driven Cubivore stride & gallop!)
-          const gallopAmp = gaitId === 'quadruped' || gaitId === 'apex' ? 0.24 : 0.16;
-          const strideBounce = Math.abs(s) * gallopAmp * S * mb;
-          creatureRootRef.current.position.y = baseCoreY + strideBounce;
-          creatureRootRef.current.rotation.x = airPitch + Math.cos(phase * 2) * (gaitId === 'strider' ? 0.05 : 0.11) * mb;
-          creatureRootRef.current.rotation.z = s * (gaitId === 'strider' ? 0.16 : 0.1) * mb;
-
-          if (coreGrp) {
-            coreGrp.position.set(0, idleBreath, 0);
-            coreGrp.rotation.set(0, 0, 0);
-          }
-          if (leftGrp) {
-            const swing = airHeight > 0.15 ? -0.45 : s * 0.62 * mb;
-            const lift = airHeight > 0.15 ? 0.15 * S : Math.max(0, c) * 0.24 * S * mb;
-            leftGrp.position.set(-S * 0.96, -0.3 * S + lift, 0.08 * S + s * 0.32 * S * mb);
-            leftGrp.rotation.set(swing, 0, 0);
-          }
-          if (rightGrp) {
-            const swing = airHeight > 0.15 ? -0.45 : -s * 0.62 * mb;
-            const lift = airHeight > 0.15 ? 0.15 * S : Math.max(0, -c) * 0.24 * S * mb;
-            rightGrp.position.set(S * 0.96, -0.3 * S + lift, 0.08 * S - s * 0.32 * S * mb);
-            rightGrp.rotation.set(swing, 0, 0);
-          }
-          if (hindGrp) {
-            const kick = Math.sin(phase + 1.15);
-            hindGrp.position.set(0, -0.08 * S + Math.max(0, kick) * 0.24 * S * mb, -S * 0.98);
-            hindGrp.rotation.set(-kick * 0.38 * mb, 0, 0);
-          }
-          if (topGrp) {
-            topGrp.position.set(0, S * 0.96 + Math.abs(s) * 0.09 * S * mb + idleBreath * 1.4, -0.06 * S);
-            topGrp.rotation.set(-Math.abs(s) * 0.08 * mb, 0, -s * 0.18 * mb);
-          }
-          if (frontGrp) {
-            // Cubivore Chomp-Lunge thrust when dashing!
-            const chomp = dashing ? 0.34 : 0;
-            frontGrp.position.set(0, 0.06 * S + Math.abs(c) * 0.07 * S * mb, S * (0.98 + chomp));
-            frontGrp.rotation.set(c * 0.14 * mb + (dashing ? 0.28 : 0), 0, 0);
+          if (node.role === 'core') {
+            grp.rotation.set(Math.sin(t * 2.6) * 0.03, 0, Math.cos(t * 2.1) * 0.025);
+          } else if (node.role === 'leg') {
+            // Alternating diagonal stride cycle + mid-air jump tuck
+            const legPhase = phase + (sideSign > 0 ? 0 : Math.PI) + gz * 1.15 + depth * 0.5;
+            const swingX = airborne
+              ? -0.42 - depth * 0.08
+              : Math.sin(legPhase) * (0.48 + (depth > 1 ? 0.14 : 0)) * mb;
+            const splayZ = sideSign * (airborne ? 0.18 : Math.max(0, Math.cos(legPhase)) * 0.14 * mb);
+            const idleShift = Math.sin(t * 2.2 + gx + gz) * 0.035;
+            grp.rotation.set(swingX + idleShift, 0, splayZ);
+          } else if (node.role === 'wing') {
+            // Double-jointed wingbeat flapping (flares wide & beats faster mid-air!)
+            const flapSpeed = airborne ? 9.5 : 4.2 + mb * 3.8;
+            const flapWave = Math.sin(t * flapSpeed - depth * 0.72 + phase * 0.35);
+            const flapAmp = airborne ? 0.52 : 0.2 + mb * 0.24;
+            const rotZ = sideSign * (flapWave * flapAmp + (airborne ? 0.22 : 0.05));
+            const sweepY = -sideSign * (Math.cos(t * flapSpeed - depth * 0.72) * 0.16 * (0.35 + mb));
+            grp.rotation.set(airborne ? -0.1 : 0, sweepY, rotZ);
+          } else if (node.role === 'tail') {
+            // Traveling sinusoidal wave down the tail chain with depth phase lag
+            const lag = depth * 0.78;
+            const wagY =
+              Math.sin(phase * 1.12 - lag) * (0.36 + depth * 0.06) * mb +
+              Math.sin(t * 2.6 - lag) * 0.1;
+            const kickX = Math.cos(phase - lag) * 0.18 * mb + (airborne ? 0.18 : 0);
+            grp.rotation.set(kickX, wagY, 0);
+          } else if (node.role === 'neck') {
+            // Rhythmic head nod + curious idle glance + dramatic Shift Dash Chomp-Lunge!
+            const lag = depth * 0.45;
+            const chompX = dashing ? 0.36 : 0;
+            const nodX = Math.cos(phase - lag) * 0.16 * mb + Math.sin(t * 2.4 - lag) * 0.05 + chompX;
+            const lookY = Math.sin(t * 1.7 + depth) * 0.09 * (1 - mb * 0.6);
+            grp.rotation.set(nodX, lookY, 0);
+          } else {
+            // 'crest': springy delayed pendulum sway on stacked towers / horns / crowns
+            const lag = depth * 0.62;
+            const swayZ =
+              Math.sin(phase - lag) * (0.2 + depth * 0.04) * mb + Math.sin(t * 2.1 - lag) * 0.06;
+            const bobX = -Math.abs(Math.sin(phase - lag)) * 0.1 * mb + (dashing ? 0.14 : 0);
+            grp.rotation.set(bobX, 0, swayZ);
           }
         }
       }
     }
 
     if (shadowRef.current) {
-      const shadowScale = Math.max(0.45, 1 - airHeight * 0.07) * footprintScale;
+      const shadowScale = Math.max(0.45, 1 - airHeight * 0.06) * footprintScale;
       shadowRef.current.scale.set(shadowScale, shadowScale, 1);
       const mat = shadowRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.max(0.12, 0.34 - airHeight * 0.038);
+      mat.opacity = Math.max(0.12, 0.36 - airHeight * 0.036);
     }
     if (badgeRef.current) {
       badgeRef.current.position.y = airHeight + badgeBaseY + Math.sin(t * 3.8) * 0.12;
@@ -800,12 +916,12 @@ export const BearCharacter = memo(function BearCharacter({
         rotation={[-Math.PI / 2, 0, 0]}
         scale={[footprintScale, footprintScale, 1]}
       >
-        <meshBasicMaterial color="#020617" transparent opacity={0.34} depthWrite={false} />
+        <meshBasicMaterial color="#020617" transparent opacity={0.36} depthWrite={false} />
       </mesh>
 
       {/* Jumping & Squashing Wrapper */}
       <group ref={jumpLiftRef}>
-        {!isMulti ? (
+        {!isMulti || !skel ? (
           /* Single Rolling Bear Cube */
           <group ref={soloCubeRef} position={[0, cubeSize * 0.5, 0]}>
             <BearCubeMesh
@@ -819,26 +935,16 @@ export const BearCharacter = memo(function BearCharacter({
             />
           </group>
         ) : (
-          /* Multi-Bear Cubivore Creature Assembly */
-          <group ref={creatureRootRef} position={[0, hasSideLimbs ? cubeSize * 0.8 : cubeSize * 0.5, 0]}>
-            {bodyBlocks!.map((blk) => (
-              <group
-                key={blk.slot}
-                ref={(el) => {
-                  slotRefs.current[blk.slot] = el;
-                }}
-              >
-                <BearCubeMesh
-                  imageUrl={blk.bear.imageUrl}
-                  materialMode={blk.material}
-                  palette={palette}
-                  teamColor={blk.slot === 'core' ? teamColor : undefined}
-                  isAnimated={blk.bear.isAnimated}
-                  size={cubeSize}
-                  castShadow={castShadow && blk.slot === 'core'}
-                />
-              </group>
-            ))}
+          /* Freeform 2–9 Block Hierarchical Articulated Cubivore Skeleton */
+          <group ref={creatureRootRef} position={[0, baseCoreY, 0]}>
+            <SkeletonNodeRenderer
+              node={skel.root}
+              cubeSize={cubeSize}
+              palette={palette}
+              teamColor={teamColor}
+              castShadow={castShadow}
+              jointRefs={jointRefs}
+            />
           </group>
         )}
       </group>
@@ -873,12 +979,12 @@ export const BearCharacter = memo(function BearCharacter({
             <group>
               <mesh geometry={sharedGeos.flagPoleGeo} material={sharedGeos.flagPoleMat} position={[0, 0.55, 0]} />
               <mesh ref={flagBannerRef} geometry={sharedGeos.flagClothGeo} position={[0.45, 0.95, 0]}>
-                <meshStandardMaterial color={roleColor} emissive={roleColor} emissiveIntensity={0.6} />
+                <meshStandardMaterial color={roleColor} emissive={roleColor} emissiveIntensity={0.65} />
               </mesh>
             </group>
           ) : (
             <mesh geometry={sharedGeos.roleGemGeo}>
-              <meshStandardMaterial color={roleColor} emissive={roleColor} emissiveIntensity={0.75} roughness={0.2} />
+              <meshStandardMaterial color={roleColor} emissive={roleColor} emissiveIntensity={0.8} roughness={0.18} />
             </mesh>
           )}
         </group>
