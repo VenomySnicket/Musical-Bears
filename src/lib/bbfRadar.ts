@@ -22,9 +22,9 @@ export const bbfRadarState: {
   playerYaw: number;
   bots: RadarDot[];
 } = {
-  fieldHalf: 110,
-  playerX: -82,
-  playerZ: 82,
+  fieldHalf: 132,
+  playerX: -100,
+  playerZ: 100,
   playerTeamId: 0,
   playerRole: 'flag',
   playerYaw: 0,

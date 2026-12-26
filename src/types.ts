@@ -95,10 +95,10 @@ export interface BbfTeamConfig {
 }
 
 export const BBF_TEAMS: BbfTeamConfig[] = [
-  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -88, cornerZ: 88 },
-  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -88, cornerZ: -88 },
-  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 88, cornerZ: -88 },
-  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 88, cornerZ: 88 },
+  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -106, cornerZ: 106 },
+  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -106, cornerZ: -106 },
+  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 106, cornerZ: -106 },
+  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 106, cornerZ: 106 },
 ];
 
 export const BBF_ROLE_BELT_COLORS: Record<BbfRole, string> = {

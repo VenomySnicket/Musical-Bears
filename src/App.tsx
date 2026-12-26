@@ -49,7 +49,7 @@ function BbfMiniMap() {
       if (!ctx) return;
 
       const sz = canvas.width;
-      const half = bbfRadarState.fieldHalf || 110;
+      const half = bbfRadarState.fieldHalf || 132;
       const toPx = (v: number) => ((v + half) / (half * 2)) * (sz - 14) + 7;
 
       ctx.clearRect(0, 0, sz, sz);
@@ -74,7 +74,7 @@ function BbfMiniMap() {
         const cx = toPx(team.cornerX);
         const cy = toPx(team.cornerZ);
         ctx.beginPath();
-        ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 7.2, 0, Math.PI * 2);
         ctx.fillStyle = `${team.color}38`;
         ctx.fill();
         ctx.strokeStyle = team.color;
@@ -82,9 +82,9 @@ function BbfMiniMap() {
         ctx.stroke();
       });
 
-      // Central Union Zone Gazebo
+      // Central Union Zone Gazebo (same world size on 20% larger field)
       ctx.beginPath();
-      ctx.arc(sz / 2, sz / 2, 7.5, 0, Math.PI * 2);
+      ctx.arc(sz / 2, sz / 2, 5.8, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
       ctx.fill();
       ctx.strokeStyle = '#facc15';

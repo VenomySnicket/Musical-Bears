@@ -255,10 +255,10 @@ export function createChampionshipFieldSet(): MaterialTextureSet {
       ctx.fillText('THE CLAW', sz * 0.75, sz * 0.5);
       ctx.restore();
 
-      // Concentric Hill Contour Chalk Rings & Golden Union Crest around Center Gazebo
+      // Concentric Hill Contour Chalk Rings & Golden Union Crest (pixel radii scaled by 1/1.2 so world size stays identical on the 20% larger field)
       const cx = sz / 2;
       const cy = sz / 2;
-      [620, 440, 260, 175].forEach((r, idx) => {
+      [517, 367, 217, 146].forEach((r, idx) => {
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.strokeStyle =

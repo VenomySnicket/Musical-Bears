@@ -34,16 +34,28 @@ import { BearCharacter } from './BearCharacter';
 import { CloudRibbons, MountainRing, SkyDome } from './Atmosphere';
 import { createChampionshipFieldSet, createShingleRoofTexture } from './ProceduralTextures';
 
-// Huge official regulation 4-corner square field (100×100 yds @ 2.2 units/yd = 220×220 world units)
-export const BBF_FIELD_SIZE = 220;
+// 20% larger regulation 4-corner square field (264×264 world units) while keeping the Central Union Zone Gazebo the exact same size
+export const BBF_FIELD_SIZE = 264;
 const HALF = BBF_FIELD_SIZE / 2;
 const HILL_MAX_H = 6.5;
-const UNION_ZONE_RADIUS = 11.2;
+/** Winning Union Zone is strictly INSIDE the Gazebo's 8 columns (column ring is at 3.35 * 2.1 = 7.04). */
+const UNION_ZONE_RADIUS = 6.8;
 
 /** Subtle, sweeping gradual hill peaking at the central Union Zone Gazebo (0, 0) while keeping corners flat. */
 function getHillHeight(x: number, z: number) {
-  const distSq = (x / 64) ** 2 + (z / 64) ** 2;
+  const distSq = (x / 77) ** 2 + (z / 77) ** 2;
   return HILL_MAX_H * Math.exp(-distSq * 1.45);
+}
+
+/** Smoothly elevates bears onto the Gazebo pavilion floor (r <= 8.4) as they roll inside. */
+function getWalkableHeight(x: number, z: number) {
+  const base = getHillHeight(x, z);
+  const r = Math.hypot(x, z);
+  if (r >= 9.8) return base;
+  if (r <= 8.2) return base + 0.44;
+  const u = (9.8 - r) / 1.6;
+  const smooth = u * u * (3 - 2 * u);
+  return base + smooth * 0.44;
 }
 
 function useKeyboard() {
@@ -84,7 +96,7 @@ const BbfSplatterLayer = memo(function BbfSplatterLayer() {
         <mesh
           key={sp.id}
           geometry={geo}
-          position={[sp.x, getHillHeight(sp.x, sp.z) + 0.08, sp.z]}
+          position={[sp.x, getWalkableHeight(sp.x, sp.z) + 0.08, sp.z]}
           rotation={[-Math.PI / 2, 0, 0]}
           scale={[sp.radius, sp.radius, 1]}
         >
@@ -555,7 +567,7 @@ export function BattleBearFlagScene() {
 
       const nextPX = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.x + player.vx * dt));
       const nextPZ = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.z + player.vz * dt));
-      const pGroundY = getHillHeight(nextPX, nextPZ);
+      const pGroundY = getWalkableHeight(nextPX, nextPZ);
 
       const pGrounded = player.y <= pGroundY + 0.08 && player.vy <= 0.1;
       if (pGrounded) {
@@ -651,7 +663,7 @@ export function BattleBearFlagScene() {
 
         bot.x = Math.max(-HALF + 3, Math.min(HALF - 3, bot.x + bot.vx * dt));
         bot.z = Math.max(-HALF + 3, Math.min(HALF - 3, bot.z + bot.vz * dt));
-        const gY = getHillHeight(bot.x, bot.z);
+        const gY = getWalkableHeight(bot.x, bot.z);
 
         // STRICT RULE: Only Flag Bear AI can jump!
         if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0) {
@@ -862,7 +874,7 @@ export function BattleBearFlagScene() {
 
     // === 5) SYNC 3D TRANSFORMS & RADAR ===
     if (playerGroup.current) {
-      playerGroup.current.position.set(player.x, getHillHeight(player.x, player.z), player.z);
+      playerGroup.current.position.set(player.x, getWalkableHeight(player.x, player.z), player.z);
     }
     bbfRadarState.playerX = player.x;
     bbfRadarState.playerZ = player.z;
@@ -875,7 +887,7 @@ export function BattleBearFlagScene() {
       const bot = actors[i];
       const ref = botRefs.current[i - 1];
       if (ref) {
-        ref.position.set(bot.x, getHillHeight(bot.x, bot.z), bot.z);
+        ref.position.set(bot.x, getWalkableHeight(bot.x, bot.z), bot.z);
       }
       const dot = radarBots[i - 1];
       if (dot) {
@@ -888,7 +900,7 @@ export function BattleBearFlagScene() {
 
     // === 6) ORBITAL CAMERA (Q/R Rotate + Hold Y Free Drag + Close / Wide / Stadium Zoom) ===
     if (bbfCameraView === 'stadium') {
-      computeCameraPos(player.x * 0.22, 4.0, player.z * 0.22, 195, scratch.targetCam);
+      computeCameraPos(player.x * 0.22, 4.0, player.z * 0.22, 232, scratch.targetCam);
       camera.position.lerp(scratch.targetCam, 0.1);
       camera.lookAt(player.x * 0.15, 2.5, player.z * 0.15);
     } else if (bbfCameraView === 'close') {
@@ -921,12 +933,12 @@ export function BattleBearFlagScene() {
         horizonColor={themeColors.horizon}
         sunColor={themeColors.sun}
         sunDir={[0.45, 0.18, -0.87]}
-        radius={620}
+        radius={720}
       />
-      <fog attach="fog" args={[themeColors.fog, 240, 580]} />
-      <Stars radius={440} depth={80} count={950} factor={4.5} saturation={0.4} fade speed={0.4} />
-      <CloudRibbons radius={310} altitude={105} color={themeColors.cloud} opacity={0.16} />
-      <MountainRing radius={350} count={28} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={58} maxH={120} />
+      <fog attach="fog" args={[themeColors.fog, 290, 680]} />
+      <Stars radius={520} depth={90} count={950} factor={4.5} saturation={0.4} fade speed={0.4} />
+      <CloudRibbons radius={370} altitude={118} color={themeColors.cloud} opacity={0.16} />
+      <MountainRing radius={410} count={28} baseColor={themeColors.mBase} snowColor={themeColors.mSnow} minH={64} maxH={132} />
 
       <Environment resolution={64} frames={1}>
         <Lightformer intensity={2.4} color="#fde68a" position={[45, 36, -60]} scale={[75, 22, 1]} />
@@ -936,27 +948,27 @@ export function BattleBearFlagScene() {
 
       <hemisphereLight args={['#a5b4fc', '#14532d', 0.94]} />
       <directionalLight
-        position={[65, 95, 70]}
+        position={[78, 108, 84]}
         intensity={1.95}
         color="#ffedd5"
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0004}
         shadow-normalBias={0.05}
-        shadow-camera-left={-125}
-        shadow-camera-right={125}
-        shadow-camera-top={125}
-        shadow-camera-bottom={-125}
-        shadow-camera-far={340}
+        shadow-camera-left={-150}
+        shadow-camera-right={150}
+        shadow-camera-top={150}
+        shadow-camera-bottom={-150}
+        shadow-camera-far={390}
       />
-      <directionalLight position={[-60, 35, -70]} intensity={0.95} color="#38bdf8" />
+      <directionalLight position={[-70, 38, -80]} intensity={0.95} color="#38bdf8" />
       <pointLight position={[0, 18, 0]} intensity={5.4} distance={92} color="#fde68a" />
 
-      <Sparkles count={100} scale={[220, 28, 220]} position={[0, 14, 0]} size={4.6} speed={0.3} color="#fde68a" opacity={0.52} />
+      <Sparkles count={110} scale={[264, 28, 264]} position={[0, 14, 0]} size={4.6} speed={0.3} color="#fde68a" opacity={0.52} />
 
       {/* Surrounding Vast Outer Park Apron */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.7, 0]}>
-        <circleGeometry args={[440, 48]} />
+        <circleGeometry args={[520, 48]} />
         <meshStandardMaterial color={themeColors.park} roughness={0.95} />
       </mesh>
 
@@ -1068,19 +1080,24 @@ export function BattleBearFlagScene() {
       {/* Isolated Reactive Color Splashes (zero re-renders of scene!) */}
       <BbfSplatterLayer />
 
-      {/* Grand Ornate Union Zone Gazebo crowning the center of the hill w/ Golden Beacon */}
+      {/* Grand Ornate Union Zone Gazebo (exact same world size; winning Union Zone is strictly INSIDE the 8 columns!) */}
       <group position={[0, gazeboY, 0]} scale={[2.1, 2.1, 2.1]}>
-        <mesh position={[0, 0.08, 0]} receiveShadow>
-          <cylinderGeometry args={[4.6, 4.9, 0.28, 8]} />
+        <mesh position={[0, 0.05, 0]} receiveShadow>
+          <cylinderGeometry args={[4.6, 4.9, 0.12, 8]} />
           <meshStandardMaterial color="#cbd5e1" roughness={0.75} />
         </mesh>
-        <mesh position={[0, 0.32, 0]} receiveShadow>
-          <cylinderGeometry args={[3.95, 4.15, 0.28, 8]} />
+        <mesh position={[0, 0.15, 0]} receiveShadow>
+          <cylinderGeometry args={[3.95, 4.15, 0.12, 8]} />
           <meshStandardMaterial color="#f8fafc" roughness={0.5} />
         </mesh>
-        <mesh position={[0, 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[3.38, 3.86, 28]} />
-          <meshBasicMaterial color="#fde047" transparent opacity={0.95} side={THREE.DoubleSide} />
+        {/* Glowing Golden Winning Union Zone Pad strictly INSIDE the Gazebo columns (r = 3.24 * 2.1 = 6.80) */}
+        <mesh position={[0, 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[3.24, 24]} />
+          <meshBasicMaterial color="#facc15" transparent opacity={0.28} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, 0.23, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[3.02, 3.3, 28]} />
+          <meshBasicMaterial color="#fde047" transparent opacity={0.96} side={THREE.DoubleSide} />
         </mesh>
         {Array.from({ length: 8 }).map((_, i) => {
           const ang = (i / 8) * Math.PI * 2;

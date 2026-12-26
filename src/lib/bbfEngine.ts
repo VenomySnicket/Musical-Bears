@@ -332,12 +332,12 @@ export function computeAiSteer(
       if (dist < nearestPredatorDist) nearestPredatorDist = dist;
     }
 
-    if (me.role !== 'flag' && isPrey && dist < 120) {
+    if (me.role !== 'flag' && isPrey && dist < 145) {
       const otherDistCenter = Math.hypot(other.x, other.z);
-      let score = 120 - dist;
-      // Highest priority: stop enemy Flag Bears, especially ones closing in on the Union Zone!
+      let score = 145 - dist;
+      // Highest priority: stop enemy Flag Bears, especially ones closing in on the Gazebo!
       if (other.role === 'flag') {
-        score += 80 + Math.max(0, 65 - otherDistCenter) * 0.9;
+        score += 85 + Math.max(0, 75 - otherDistCenter) * 0.9;
       }
       // Fire vs Fire: prefer enemy Fire Bears whose back/side is turned to us!
       if (me.role === 'fire' && other.role === 'fire') {
@@ -354,9 +354,9 @@ export function computeAiSteer(
   }
 
   if (me.role === 'flag') {
-    // === FLAG BEAR AI: Probe the flank, dodge/jump over taggers, and rush Gazebo when an opening appears! ===
+    // === FLAG BEAR AI: Probe the flank, dodge/jump over taggers, and rush INTO the Gazebo (r <= 6.8) to win! ===
     const distCenter = Math.hypot(me.x, me.z);
-    const allyInUnion = allyTeamFlag ? Math.hypot(allyTeamFlag.x, allyTeamFlag.z) <= 13 : false;
+    const allyInUnion = allyTeamFlag ? Math.hypot(allyTeamFlag.x, allyTeamFlag.z) <= 6.8 : false;
 
     let enemiesNearGazebo = 0;
     for (let i = 0; i < allActors.length; i++) {
@@ -371,45 +371,44 @@ export function computeAiSteer(
       out.wantsDash = true;
     }
 
-    // If allied Flag is already inside the Gazebo and we're close, commit for the WIN!
-    if (allyInUnion && distCenter < 42 && nearestPredatorDist > 8) {
+    // If allied Flag is already IN the Gazebo and we're close, commit straight inside for the WIN!
+    if (allyInUnion && distCenter < 48 && nearestPredatorDist > 8) {
       const toCenterX = distCenter > 0.1 ? -me.x / distCenter : 0;
       const toCenterZ = distCenter > 0.1 ? -me.z / distCenter : 0;
-      steerX += toCenterX * 2.1 + predatorFleeX * 0.55;
-      steerZ += toCenterZ * 2.1 + predatorFleeZ * 0.55;
+      steerX += toCenterX * 2.25 + predatorFleeX * 0.5;
+      steerZ += toCenterZ * 2.25 + predatorFleeZ * 0.5;
       out.wantsDash = true;
     } else if (nearestPredatorDist < 18) {
-      // Evasive juke away from incoming taggers
       steerX += predatorFleeX * 1.75;
       steerZ += predatorFleeZ * 1.75;
       const sideSign = me.seed % 2 === 0 ? 1 : -1;
       steerX += -predatorFleeZ * 0.5 * sideSign;
       steerZ += predatorFleeX * 0.5 * sideSign;
       out.wantsDash = true;
-    } else if (!allyInUnion && enemiesNearGazebo >= 2 && distCenter > 22 && distCenter < 68) {
-      // Hill is heavily guarded: orbit wide along the flank probing for an opening!
+    } else if (!allyInUnion && enemiesNearGazebo >= 2 && distCenter > 22 && distCenter < 80) {
       const probeAng = time * 0.55 * (me.seed % 2 === 0 ? 1 : -1) + me.seed * 1.7;
-      const targetX = Math.cos(probeAng) * 44;
-      const targetZ = Math.sin(probeAng) * 44;
+      const targetX = Math.cos(probeAng) * 52;
+      const targetZ = Math.sin(probeAng) * 52;
       const dx = targetX - me.x;
       const dz = targetZ - me.z;
       const d = Math.hypot(dx, dz) || 1;
       steerX += (dx / d) * 1.1 + predatorFleeX * 0.8;
       steerZ += (dz / d) * 1.1 + predatorFleeZ * 0.8;
-    } else if (distCenter > 7.8) {
+    } else if (distCenter > 4.2) {
       const toCenterX = -me.x / distCenter;
       const toCenterZ = -me.z / distCenter;
-      const allyNear = allyTeamFlag ? Math.hypot(allyTeamFlag.x, allyTeamFlag.z) < 42 : false;
-      const urgency = allyNear ? 1.45 : 1.0;
-      steerX += toCenterX * urgency + predatorFleeX * 0.8;
-      steerZ += toCenterZ * urgency + predatorFleeZ * 0.8;
+      const allyNear = allyTeamFlag ? Math.hypot(allyTeamFlag.x, allyTeamFlag.z) < 48 : false;
+      const urgency = allyNear ? 1.5 : 1.05;
+      steerX += toCenterX * urgency + predatorFleeX * 0.75;
+      steerZ += toCenterZ * urgency + predatorFleeZ * 0.75;
       out.wantsDash = allyNear;
     } else {
-      const orbitAng = time * 1.5 + me.seed;
-      const targetX = Math.cos(orbitAng) * 4.8;
-      const targetZ = Math.sin(orbitAng) * 4.8;
-      steerX += (targetX - me.x) * 0.4 + predatorFleeX * 0.85;
-      steerZ += (targetZ - me.z) * 0.4 + predatorFleeZ * 0.85;
+      // Hold tightly INSIDE the Gazebo waiting for allied Flag Bear!
+      const orbitAng = time * 1.6 + me.seed;
+      const targetX = Math.cos(orbitAng) * 2.6;
+      const targetZ = Math.sin(orbitAng) * 2.6;
+      steerX += (targetX - me.x) * 0.45 + predatorFleeX * 0.5;
+      steerZ += (targetZ - me.z) * 0.45 + predatorFleeZ * 0.5;
     }
   } else {
     // === ELEMENTAL BEAR AI: Commit decisively to close prey, flank Fire rivals, dodge closer predators ===
