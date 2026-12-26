@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
 import { getCubivoreGait } from '../../lib/cubivore';
 import { audioEngine } from '../../lib/audio';
+import { useCameraOrbit } from '../../lib/useCameraOrbit';
 import { BearCharacter } from './BearCharacter';
 import { AuroraCurtains, CloudRibbons, MountainRing, SkyDome } from './Atmosphere';
 import { createPaintedSnowSet } from './ProceduralTextures';
@@ -167,6 +168,7 @@ const ShirleyEnemy = memo(function ShirleyEnemy({
 export function PuzzleTundraScene() {
   const { camera } = useThree();
   const { keys, jumpQueued } = useKeyboard();
+  const { stepOrbit, computeCameraPos } = useCameraOrbit({ initialYaw: 0, initialPitch: 0.44 });
   const playerGroup = useRef<THREE.Group>(null);
   const startY = getTundraHeight(0, 6);
   const playerPos = useRef(new THREE.Vector3(0, startY, 6));
@@ -543,15 +545,13 @@ export function PuzzleTundraScene() {
       addSplatter(playerPos.current.x, playerPos.current.z, palette.accent, (0.65 + cubeScale * 0.25) * gait.reachMult);
     }
 
-    // Heroic chase camera scaling gracefully as the player's freeform skeleton grows up to 9 blocks!
-    const camPull = bodyBlocks.length >= 7 ? 4.2 : bodyBlocks.length >= 4 ? 2.6 : bodyBlocks.length > 1 ? 1.3 : 0;
-    scratch.desiredCam.set(
-      playerPos.current.x,
-      playerPos.current.y + 7.2 + camPull * 0.65,
-      playerPos.current.z + 13.0 + camPull
-    );
-    camera.position.lerp(scratch.desiredCam, 0.08);
-    camera.lookAt(playerPos.current.x, playerPos.current.y + 1.8 + camPull * 0.15, playerPos.current.z - 3.5);
+    // Heroic orbit camera (Q/R rotate, Hold Y + drag free-look, wheel zoom) scaling as skeleton grows!
+    stepOrbit(dt, k);
+    const camPull = bodyBlocks.length >= 7 ? 4.8 : bodyBlocks.length >= 4 ? 3.0 : bodyBlocks.length > 1 ? 1.5 : 0;
+    const lookY = playerPos.current.y + 1.8 + camPull * 0.15;
+    computeCameraPos(playerPos.current.x, lookY, playerPos.current.z, 15.2 + camPull, scratch.desiredCam);
+    camera.position.lerp(scratch.desiredCam, 0.14);
+    camera.lookAt(playerPos.current.x, lookY, playerPos.current.z);
 
     let foundZoneId: string | null = null;
     for (const z of zones) {

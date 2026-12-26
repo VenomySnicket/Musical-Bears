@@ -73,6 +73,14 @@ export type BbfRole = 'flag' | 'fire' | 'water' | 'wind' | 'flora';
 export type BbfTeamId = 0 | 1 | 2 | 3;
 export type BbfFormat = 'traditional' | 'double' | 'triple';
 export type BbfCameraView = 'close' | 'wide' | 'stadium';
+export type BbfMatchPhase = 'lobby' | 'countdown' | 'playing' | 'finished';
+
+export interface BbfKillFeedItem {
+  id: number;
+  text: string;
+  color: string;
+  createdAt: number;
+}
 
 export interface BbfTeamConfig {
   id: BbfTeamId;

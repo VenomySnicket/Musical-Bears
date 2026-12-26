@@ -5,6 +5,20 @@ import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
 import { getCubivoreGait } from '../../lib/cubivore';
 import { bbfRadarState } from '../../lib/bbfRadar';
+import { useCameraOrbit } from '../../lib/useCameraOrbit';
+import {
+  BBF_DEFAULT_SCALE_TIER,
+  canRoleJumpInBbf,
+  clampScaleTier,
+  computeAiSteer,
+  getRoleBaseSpeed,
+  getScaleForTier,
+  getTagPoints,
+  getTeamSpawnPos,
+  resolveBbfInteraction,
+  type AiSteerOutput,
+  type BbfActor,
+} from '../../lib/bbfEngine';
 import {
   BBF_FORMAT_COUNTS,
   BBF_ROLE_BELT_COLORS,
@@ -15,7 +29,7 @@ import {
   type CubeMaterial,
 } from '../../types';
 import { audioEngine } from '../../lib/audio';
-import { BearCharacter, type AutoHopConfig } from './BearCharacter';
+import { BearCharacter } from './BearCharacter';
 import { CloudRibbons, MountainRing, SkyDome } from './Atmosphere';
 import { createChampionshipFieldSet, createShingleRoofTexture } from './ProceduralTextures';
 
@@ -23,22 +37,12 @@ import { createChampionshipFieldSet, createShingleRoofTexture } from './Procedur
 export const BBF_FIELD_SIZE = 220;
 const HALF = BBF_FIELD_SIZE / 2;
 const HILL_MAX_H = 6.5;
+const UNION_ZONE_RADIUS = 11.2;
 
 /** Subtle, sweeping gradual hill peaking at the central Union Zone Gazebo (0, 0) while keeping corners flat. */
 function getHillHeight(x: number, z: number) {
   const distSq = (x / 64) ** 2 + (z / 64) ** 2;
   return HILL_MAX_H * Math.exp(-distSq * 1.45);
-}
-
-/** Official elemental reset rules from Battle Bear Flag (Game) wiki. */
-function canReset(attacker: BbfRole, target: BbfRole): boolean {
-  if (attacker === 'flag') return false;
-  if (target === 'flag') return true;
-  if (attacker === 'fire') return target === 'fire' || target === 'flora';
-  if (attacker === 'water') return target === 'fire' || target === 'wind';
-  if (attacker === 'wind') return target === 'fire' || target === 'flora';
-  if (attacker === 'flora') return target === 'water';
-  return false;
 }
 
 function useKeyboard() {
@@ -95,42 +99,36 @@ const StadiumBleachers = memo(function StadiumBleachers() {
   const standLen = BBF_FIELD_SIZE - 18;
   const dist = HALF + 14;
   const stands: Array<{ pos: [number, number, number]; rotY: number; fasciaColor: string; accentB: string }> = [
-    { pos: [0, 0, -dist], rotY: 0, fasciaColor: '#facc15', accentB: '#38bdf8' }, // North
-    { pos: [0, 0, dist], rotY: Math.PI, fasciaColor: '#facc15', accentB: '#a855f7' }, // South
-    { pos: [-dist, 0, 0], rotY: Math.PI / 2, fasciaColor: '#38bdf8', accentB: '#facc15' }, // West (The Paw)
-    { pos: [dist, 0, 0], rotY: -Math.PI / 2, fasciaColor: '#f43f5e', accentB: '#a855f7' }, // East (The Claw)
+    { pos: [0, 0, -dist], rotY: 0, fasciaColor: '#facc15', accentB: '#38bdf8' },
+    { pos: [0, 0, dist], rotY: Math.PI, fasciaColor: '#facc15', accentB: '#a855f7' },
+    { pos: [-dist, 0, 0], rotY: Math.PI / 2, fasciaColor: '#38bdf8', accentB: '#facc15' },
+    { pos: [dist, 0, 0], rotY: -Math.PI / 2, fasciaColor: '#f43f5e', accentB: '#a855f7' },
   ];
 
   return (
     <group>
       {stands.map((st, idx) => (
         <group key={idx} position={st.pos} rotation={[0, st.rotY, 0]}>
-          {/* Tier 1 Lower Deck */}
           <mesh position={[0, 2.2, -3.5]}>
             <boxGeometry args={[standLen, 4.4, 7]} />
             <meshStandardMaterial color="#1e293b" roughness={0.78} />
           </mesh>
-          {/* Tier 2 Mid Deck */}
           <mesh position={[0, 6.2, -10.0]}>
             <boxGeometry args={[standLen, 5.2, 8]} />
             <meshStandardMaterial color="#334155" roughness={0.76} />
           </mesh>
-          {/* Tier 3 Upper Deck */}
           <mesh position={[0, 10.8, -17.0]}>
             <boxGeometry args={[standLen, 6.4, 8]} />
             <meshStandardMaterial color="#1e293b" roughness={0.75} />
           </mesh>
-          {/* Glowing LED Perimeter Ribbon Fascia */}
           <mesh position={[0, 4.2, 0.15]}>
             <boxGeometry args={[standLen - 2, 1.05, 0.3]} />
             <meshStandardMaterial color={st.fasciaColor} emissive={st.fasciaColor} emissiveIntensity={0.85} />
           </mesh>
-          {/* Upper Alliance Accent Ribbon */}
           <mesh position={[0, 9.2, -6.0]}>
             <boxGeometry args={[standLen - 10, 0.75, 0.3]} />
             <meshStandardMaterial color={st.accentB} emissive={st.accentB} emissiveIntensity={0.65} />
           </mesh>
-          {/* Cantilevered Stadium Roof Canopy */}
           <mesh position={[0, 17.5, -13.5]} rotation={[0.14, 0, 0]}>
             <boxGeometry args={[standLen + 4, 0.9, 17]} />
             <meshStandardMaterial color="#0f172a" metalness={0.55} roughness={0.4} />
@@ -146,40 +144,44 @@ interface RosterEntry {
   teamId: BbfTeamId;
   role: BbfRole;
   bear: (typeof CATALOG.bears)[number];
-  homeX: number;
-  homeZ: number;
-  phase: number;
-  radius: number;
-  speed: number;
+  spawnX: number;
+  spawnZ: number;
+  seed: number;
   palette: BearPalette;
-  autoHop: AutoHopConfig;
   materialMode: CubeMaterial;
   teamColor: string;
   roleColor: string;
+  /** Mutable zero-re-render per-bot animation refs read by BearCharacter. */
+  airHeightRef: { current: number };
+  scaleRef: { current: number };
+  invulnRef: { current: boolean };
 }
 
 export function BattleBearFlagScene() {
   const { camera } = useThree();
   const { keys, jumpQueued } = useKeyboard();
+  const { stepOrbit, computeCameraPos } = useCameraOrbit({ initialYaw: 0, initialPitch: 0.56 });
+
   const playerGroup = useRef<THREE.Group>(null);
-  const playerPos = useRef(new THREE.Vector3(-82, getHillHeight(-82, 82), 82));
-  const playerVel = useRef(new THREE.Vector3(0, 0, 0));
-  const airHeightRef = useRef(0);
+  const playerAirHeightRef = useRef(0);
+  const playerScaleRef = useRef(1);
+  const playerInvulnRef = useRef(false);
   const isDashingRef = useRef(false);
   const coyoteTimer = useRef(0);
   const airJumpsUsed = useRef(0);
   const wasAirborne = useRef(false);
   const bounceCd = useRef(0);
   const botRefs = useRef<Array<THREE.Group | null>>([]);
-  const tagCooldown = useRef(0);
-  const unionCooldown = useRef(0);
-  const burnTimer = useRef(0);
   const gazeboFlagRef = useRef<THREE.Mesh>(null);
   const splatterTimer = useRef(0);
   const jumpWaveRef = useRef<THREE.Mesh>(null);
   const jumpWaveProgress = useRef(1);
+  const countdownTimerRef = useRef(0);
+  const hudSyncTimerRef = useRef(0);
 
-  // Pre-allocated scratch vectors (zero per-frame GC allocations)
+  // Unified live simulation actor array: index 0 = player, indices 1..N = CPU bears
+  const actorsRef = useRef<BbfActor[]>([]);
+
   const scratch = useMemo(
     () => ({
       fwd: new THREE.Vector3(),
@@ -187,6 +189,7 @@ export function BattleBearFlagScene() {
       up: new THREE.Vector3(0, 1, 0),
       move: new THREE.Vector3(),
       targetCam: new THREE.Vector3(),
+      aiSteer: { moveX: 0, moveZ: 0, wantsDash: false, wantsJump: false } as AiSteerOutput,
     }),
     []
   );
@@ -197,18 +200,28 @@ export function BattleBearFlagScene() {
   const cubeScale = useGameStore((s) => s.cubeScale);
   const bodyBlocks = useGameStore((s) => s.bodyBlocks);
   const gait = useMemo(() => getCubivoreGait(bodyBlocks), [bodyBlocks]);
+
+  const bbfMatchPhase = useGameStore((s) => s.bbfMatchPhase);
+  const setBbfMatchPhase = useGameStore((s) => s.setBbfMatchPhase);
+  const setBbfCountdown = useGameStore((s) => s.setBbfCountdown);
+  const bbfMatchId = useGameStore((s) => s.bbfMatchId);
+  const bbfPlayerTeam = useGameStore((s) => s.bbfPlayerTeam);
+  const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
+  const bbfFormat = useGameStore((s) => s.bbfFormat);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
   const bbfObstacles = useGameStore((s) => s.bbfObstacles);
-  const bbfFormat = useGameStore((s) => s.bbfFormat);
-  const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
   const bbfCameraView = useGameStore((s) => s.bbfCameraView);
-  const bbfAllianceUnion = useGameStore((s) => s.bbfAllianceUnion);
+  const bbfTheme = useGameStore((s) => s.bbfTheme);
   const setBbfAllianceUnion = useGameStore((s) => s.setBbfAllianceUnion);
   const setBbfWinner = useGameStore((s) => s.setBbfWinner);
   const scoreBbf = useGameStore((s) => s.scoreBbf);
-  const bbfTheme = useGameStore((s) => s.bbfTheme);
+  const setBbfPlayerTelemetry = useGameStore((s) => s.setBbfPlayerTelemetry);
+  const setBbfUnionStatus = useGameStore((s) => s.setBbfUnionStatus);
+  const pushBbfKillFeed = useGameStore((s) => s.pushBbfKillFeed);
   const setToast = useGameStore((s) => s.setToast);
   const addSplatter = useGameStore((s) => s.addSplatter);
+
+  const playerTeamCfg = BBF_TEAMS[bbfPlayerTeam];
 
   const themeColors = useMemo(() => {
     switch (bbfTheme) {
@@ -288,13 +301,13 @@ export function BattleBearFlagScene() {
     return geo;
   }, []);
 
-  // Build official 4-team rosters (The Paw: A+B vs The Claw: C+D) generously spread across the 220×220 field
+  // Build official 4-team rosters (CPU fills every slot except the user's locked-in Team & Role!)
   const squadBears = useMemo<RosterEntry[]>(() => {
     const counts = BBF_FORMAT_COUNTS[bbfFormat];
     const pool = CATALOG.bears;
     const entries: RosterEntry[] = [];
     const legacyMats: CubeMaterial[] = ['gold', 'silver', 'gemstone', 'nebula'];
-    let seed = 0;
+    let seed = 1;
 
     BBF_TEAMS.forEach((team) => {
       const roles: BbfRole[] = ['flag'];
@@ -305,63 +318,128 @@ export function BattleBearFlagScene() {
 
       let skippedPlayerSlot = false;
       roles.forEach((role, idx) => {
-        if (team.id === 0 && !skippedPlayerSlot && role === bbfPlayerRole) {
+        if (team.id === bbfPlayerTeam && !skippedPlayerSlot && role === bbfPlayerRole) {
           skippedPlayerSlot = true;
           return;
         }
         const bear = pool[(seed * 3 + team.id * 5) % pool.length];
-        const angle = (idx / roles.length) * Math.PI * 2;
-        const spread = role === 'flag' ? 10.0 : 18.0 + (idx % 4) * 7.5;
-        const toCenterX = -Math.sign(team.cornerX);
-        const toCenterZ = -Math.sign(team.cornerZ);
-        const forward = role === 'flag' ? 12.0 : role === 'flora' ? 28.0 : 48.0;
-        const phase = seed * 1.13;
-        const hopPeriod = 3.2 + (seed % 5) * 0.85;
-        const hopHeight = role === 'wind' ? 3.2 : role === 'flag' ? 2.6 : 2.1;
+        const spawn = getTeamSpawnPos(team.id, idx + 1);
 
         entries.push({
           key: `${team.letter}-${role}-${idx}`,
           teamId: team.id,
           role,
           bear,
-          homeX: Math.max(-HALF + 12, Math.min(HALF - 12, team.cornerX + toCenterX * forward + Math.cos(angle) * spread * 0.78)),
-          homeZ: Math.max(-HALF + 12, Math.min(HALF - 12, team.cornerZ + toCenterZ * forward + Math.sin(angle) * spread * 0.78)),
-          phase,
-          radius: role === 'flag' ? 11.0 : role === 'wind' ? 20.0 : 14.5,
-          speed: role === 'wind' ? 0.54 : role === 'flag' ? 0.36 : 0.44,
+          spawnX: spawn.x,
+          spawnZ: spawn.z,
+          seed,
           palette: {
             primary: team.primary,
             secondary: team.secondary,
             accent: team.color,
             glow: BBF_ROLE_BELT_COLORS[role],
           },
-          autoHop: { period: hopPeriod, phase, height: hopHeight, duration: 0.64 },
           materialMode: bear.isLegacy ? legacyMats[seed % legacyMats.length] : 'auto',
           teamColor: team.color,
           roleColor: BBF_ROLE_BELT_COLORS[role],
+          airHeightRef: { current: 0 },
+          scaleRef: { current: 1 },
+          invulnRef: { current: false },
         });
         seed++;
       });
     });
 
     return entries;
-  }, [bbfFormat, bbfPlayerRole]);
+  }, [bbfFormat, bbfPlayerRole, bbfPlayerTeam]);
 
+  // Initialize / reset full actor simulation state whenever match starts or roster changes
   useEffect(() => {
-    playerPos.current.set(-82, getHillHeight(-82, 82), 82);
-    playerVel.current.set(0, 0, 0);
-    airHeightRef.current = 0;
-    burnTimer.current = 0;
+    const pSpawn = getTeamSpawnPos(bbfPlayerTeam, 0);
+    const pY = getHillHeight(pSpawn.x, pSpawn.z);
+    const playerActor: BbfActor = {
+      id: 'player',
+      isPlayer: true,
+      label: `You (${BBF_TEAMS[bbfPlayerTeam].letter} ${bbfPlayerRole.toUpperCase()})`,
+      teamId: bbfPlayerTeam,
+      role: bbfPlayerRole,
+      x: pSpawn.x,
+      y: pY,
+      z: pSpawn.z,
+      vx: 0,
+      vz: 0,
+      vy: 0,
+      airHeight: 0,
+      yaw: Math.atan2(-pSpawn.x, -pSpawn.z),
+      scaleTier: BBF_DEFAULT_SCALE_TIER,
+      invulnTimer: 1.5,
+      burnTimer: 0,
+      tagCooldown: 0,
+      tags: 0,
+      resets: 0,
+      seed: 0,
+    };
+
+    const cpuActors: BbfActor[] = squadBears.map((sb) => {
+      sb.airHeightRef.current = 0;
+      sb.scaleRef.current = getScaleForTier(BBF_DEFAULT_SCALE_TIER);
+      sb.invulnRef.current = false;
+      const by = getHillHeight(sb.spawnX, sb.spawnZ);
+      return {
+        id: sb.key,
+        isPlayer: false,
+        label: `${BBF_TEAMS[sb.teamId].letter} ${sb.role.toUpperCase()}`,
+        teamId: sb.teamId,
+        role: sb.role,
+        x: sb.spawnX,
+        y: by,
+        z: sb.spawnZ,
+        vx: 0,
+        vz: 0,
+        vy: 0,
+        airHeight: 0,
+        yaw: Math.atan2(-sb.spawnX, -sb.spawnZ),
+        scaleTier: BBF_DEFAULT_SCALE_TIER,
+        invulnTimer: 1.5,
+        burnTimer: 0,
+        tagCooldown: 0,
+        tags: 0,
+        resets: 0,
+        seed: sb.seed,
+      };
+    });
+
+    actorsRef.current = [playerActor, ...cpuActors];
+    playerAirHeightRef.current = 0;
+    playerScaleRef.current = getScaleForTier(BBF_DEFAULT_SCALE_TIER);
+    playerInvulnRef.current = false;
+    coyoteTimer.current = 0;
+    airJumpsUsed.current = 0;
+    wasAirborne.current = false;
+    countdownTimerRef.current = 2.4;
+
+    if (playerGroup.current) {
+      playerGroup.current.position.set(pSpawn.x, pY, pSpawn.z);
+    }
+    cpuActors.forEach((act, idx) => {
+      const ref = botRefs.current[idx];
+      if (ref) ref.position.set(act.x, act.y, act.z);
+    });
+
     bbfRadarState.fieldHalf = HALF;
-    bbfRadarState.playerX = -82;
-    bbfRadarState.playerZ = 82;
-    bbfRadarState.bots = squadBears.map((sb) => ({
-      x: sb.homeX,
-      z: sb.homeZ,
-      teamId: sb.teamId,
-      role: sb.role,
+    bbfRadarState.playerX = pSpawn.x;
+    bbfRadarState.playerZ = pSpawn.z;
+    bbfRadarState.playerTeamId = bbfPlayerTeam;
+    bbfRadarState.playerRole = bbfPlayerRole;
+    bbfRadarState.bots = cpuActors.map((a) => ({
+      x: a.x,
+      z: a.z,
+      teamId: a.teamId,
+      role: a.role,
+      burned: false,
+      scaleTier: a.scaleTier,
     }));
-  }, [bbfFormat, squadBears]);
+  }, [bbfMatchId, squadBears, bbfPlayerTeam, bbfPlayerRole]);
 
   const triggerJumpWave = (x: number, y: number, z: number) => {
     if (jumpWaveRef.current) {
@@ -388,124 +466,356 @@ export function BattleBearFlagScene() {
       mat.opacity = (1 - u) * 0.65;
     }
 
-    if (burnTimer.current > 0) {
-      burnTimer.current = Math.max(0, burnTimer.current - dt);
+    const actors = actorsRef.current;
+    const player = actors[0];
+    if (!player) return;
+
+    // Lobby phase: cinematic sweeping stadium preview camera while player locks in their role
+    if (bbfMatchPhase === 'lobby') {
+      const ang = t * 0.14;
+      scratch.targetCam.set(Math.sin(ang) * 150, 74, Math.cos(ang) * 150);
+      camera.position.lerp(scratch.targetCam, 0.05);
+      camera.lookAt(0, 6, 0);
+      return;
     }
 
-    const isDash = k['ShiftLeft'] || k['ShiftRight'];
-    const baseSpeed = 20.5 * gait.speedMult * (isDash ? gait.dashMult : 1.0);
-
-    camera.getWorldDirection(scratch.fwd);
-    scratch.fwd.y = 0;
-    if (scratch.fwd.lengthSq() > 0.0001) scratch.fwd.normalize();
-    scratch.right.crossVectors(scratch.fwd, scratch.up).normalize();
-
-    scratch.move.set(0, 0, 0);
-    if (burnTimer.current <= 0) {
-      if (k['KeyW'] || k['ArrowUp']) scratch.move.add(scratch.fwd);
-      if (k['KeyS'] || k['ArrowDown']) scratch.move.sub(scratch.fwd);
-      if (k['KeyD'] || k['ArrowRight']) scratch.move.add(scratch.right);
-      if (k['KeyA'] || k['ArrowLeft']) scratch.move.sub(scratch.right);
-    }
-
-    if (scratch.move.lengthSq() > 0.001) {
-      scratch.move.normalize();
-      playerVel.current.x = THREE.MathUtils.lerp(playerVel.current.x, scratch.move.x * baseSpeed, 0.22);
-      playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, scratch.move.z * baseSpeed, 0.22);
-    } else {
-      playerVel.current.x = THREE.MathUtils.lerp(playerVel.current.x, 0, 0.2);
-      playerVel.current.z = THREE.MathUtils.lerp(playerVel.current.z, 0, 0.2);
-    }
-
-    const nextX = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, playerPos.current.x + playerVel.current.x * dt));
-    const nextZ = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, playerPos.current.z + playerVel.current.z * dt));
-    const groundY = getHillHeight(nextX, nextZ);
-
-    const grounded = playerPos.current.y <= groundY + 0.08 && playerVel.current.y <= 0.1;
-    if (grounded) {
-      coyoteTimer.current = 0.11;
-      airJumpsUsed.current = 0;
-    } else {
-      coyoteTimer.current = Math.max(0, coyoteTimer.current - dt);
-    }
-
-    if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
-    const wantsJump = jumpQueued.current > 0 || (k['Space'] && grounded);
-    if (wantsJump && burnTimer.current <= 0) {
-      if (coyoteTimer.current > 0) {
-        playerVel.current.y = 15.2 * gait.jumpMult;
-        coyoteTimer.current = 0;
-        jumpQueued.current = 0;
-        triggerJumpWave(nextX, groundY, nextZ);
-        audioEngine.playNote('E5', '16n');
-      } else if (gait.canDoubleJump && airJumpsUsed.current < 1 && jumpQueued.current > 0) {
-        playerVel.current.y = 13.8 * gait.jumpMult;
-        airJumpsUsed.current += 1;
-        jumpQueued.current = 0;
-        triggerJumpWave(nextX, playerPos.current.y, nextZ);
-        audioEngine.playNote('A5', '16n');
-      }
-    }
-
-    if (bounceCd.current > 0) bounceCd.current -= dt;
-    if (!bbfRanked && bounceCd.current <= 0) {
-      for (let i = 0; i < bbfObstacles.length; i++) {
-        const obs = bbfObstacles[i];
-        if (obs.kind !== 'bounce') continue;
-        if (Math.hypot(nextX - obs.x, nextZ - obs.z) < 3.4 && playerPos.current.y <= groundY + 1.4) {
-          playerVel.current.y = 22.5;
-          bounceCd.current = 0.45;
-          triggerJumpWave(obs.x, groundY, obs.z);
-          audioEngine.playBounce();
-          addSplatter(obs.x, obs.z, obs.color, 3.4);
-          break;
+    // Countdown phase: 3... 2... 1... BATTLE! Camera frames player while teams hold at Genesis Zones
+    if (bbfMatchPhase === 'countdown') {
+      stepOrbit(dt, k);
+      countdownTimerRef.current -= dt;
+      const sec = Math.max(1, Math.ceil(countdownTimerRef.current / 0.8));
+      if (countdownTimerRef.current <= 0) {
+        setBbfCountdown(0);
+        setBbfMatchPhase('playing');
+        audioEngine.playNote('C6', '8n');
+        setToast('BATTLE BEAR FLAG STARTED! Unite allied Flags at the Center Gazebo!');
+      } else {
+        const cur = useGameStore.getState().bbfCountdown;
+        if (cur !== sec) {
+          setBbfCountdown(sec);
+          audioEngine.playNote('E5', '16n');
         }
       }
+      const dist = bbfCameraView === 'stadium' ? 165 : bbfCameraView === 'close' ? 22 : 42;
+      computeCameraPos(player.x, player.y + 3.2, player.z, dist, scratch.targetCam);
+      camera.position.lerp(scratch.targetCam, 0.12);
+      camera.lookAt(player.x, player.y + 2.2, player.z);
+      return;
     }
 
-    playerVel.current.y -= 30 * dt;
-    playerPos.current.x = nextX;
-    playerPos.current.z = nextZ;
-    playerPos.current.y += playerVel.current.y * dt;
+    // Always allow Q/R & Hold-Y orbit camera during playing and finished phases
+    stepOrbit(dt, k);
 
-    if (playerPos.current.y <= groundY) {
-      if (wasAirborne.current) {
-        triggerJumpWave(playerPos.current.x, groundY, playerPos.current.z);
-        addSplatter(playerPos.current.x, playerPos.current.z, BBF_TEAMS[0].color, 1.5 * cubeScale);
+    if (bbfMatchPhase === 'playing') {
+      const isDash = Boolean(k['ShiftLeft'] || k['ShiftRight']);
+      const playerScale = getScaleForTier(player.scaleTier);
+      const playerCanJump = canRoleJumpInBbf(player.role);
+
+      // Tick cooldowns for all actors
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i];
+        if (a.invulnTimer > 0) a.invulnTimer = Math.max(0, a.invulnTimer - dt);
+        if (a.burnTimer > 0) a.burnTimer = Math.max(0, a.burnTimer - dt);
+        if (a.tagCooldown > 0) a.tagCooldown = Math.max(0, a.tagCooldown - dt);
       }
-      playerPos.current.y = groundY;
-      playerVel.current.y = 0;
-      wasAirborne.current = false;
-    } else if (playerPos.current.y > groundY + 0.25) {
-      wasAirborne.current = true;
-    }
 
-    airHeightRef.current = Math.max(0, playerPos.current.y - groundY);
+      // === 1) PLAYER PHYSICS & CONTROLS ===
+      const playerMoveSpeed =
+        getRoleBaseSpeed(player.role) * gait.speedMult * (isDash ? gait.dashMult : 1.0);
 
-    if (playerGroup.current) {
-      playerGroup.current.position.set(playerPos.current.x, groundY, playerPos.current.z);
-    }
+      camera.getWorldDirection(scratch.fwd);
+      scratch.fwd.y = 0;
+      if (scratch.fwd.lengthSq() > 0.0001) scratch.fwd.normalize();
+      scratch.right.crossVectors(scratch.fwd, scratch.up).normalize();
 
-    bbfRadarState.playerX = playerPos.current.x;
-    bbfRadarState.playerZ = playerPos.current.z;
+      scratch.move.set(0, 0, 0);
+      if (player.burnTimer <= 0) {
+        if (k['KeyW'] || k['ArrowUp']) scratch.move.add(scratch.fwd);
+        if (k['KeyS'] || k['ArrowDown']) scratch.move.sub(scratch.fwd);
+        if (k['KeyD'] || k['ArrowRight']) scratch.move.add(scratch.right);
+        if (k['KeyA'] || k['ArrowLeft']) scratch.move.sub(scratch.right);
+      }
 
-    const planarSpeed = Math.hypot(playerVel.current.x, playerVel.current.z);
-    isDashingRef.current = Boolean(isDash) && planarSpeed > 3.5;
-    splatterTimer.current -= dt;
-    if (planarSpeed > 4.5 && splatterTimer.current <= 0 && playerPos.current.y <= groundY + 0.15) {
-      splatterTimer.current = 0.28;
-      addSplatter(playerPos.current.x, playerPos.current.z, BBF_TEAMS[0].color, 0.95 * cubeScale * gait.reachMult);
-    }
+      if (scratch.move.lengthSq() > 0.001) {
+        scratch.move.normalize();
+        player.vx = THREE.MathUtils.lerp(player.vx, scratch.move.x * playerMoveSpeed, 0.22);
+        player.vz = THREE.MathUtils.lerp(player.vz, scratch.move.z * playerMoveSpeed, 0.22);
+        player.yaw = Math.atan2(player.vx, player.vz);
+      } else {
+        player.vx = THREE.MathUtils.lerp(player.vx, 0, 0.2);
+        player.vz = THREE.MathUtils.lerp(player.vz, 0, 0.2);
+      }
 
-    // Union Zone Gazebo: Flag Union (+250 pts each to allied teams, highest overall score wins!)
-    const distFromCenter = Math.hypot(playerPos.current.x, playerPos.current.z);
-    if (unionCooldown.current > 0) unionCooldown.current -= dt;
-    if (distFromCenter < 10.5 && unionCooldown.current <= 0 && !bbfAllianceUnion) {
-      unionCooldown.current = 4.0;
-      if (bbfPlayerRole === 'flag') {
-        scoreBbf(0, 250);
-        scoreBbf(1, 250);
-        setBbfAllianceUnion('The Paw');
+      const nextPX = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.x + player.vx * dt));
+      const nextPZ = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.z + player.vz * dt));
+      const pGroundY = getHillHeight(nextPX, nextPZ);
+
+      const pGrounded = player.y <= pGroundY + 0.08 && player.vy <= 0.1;
+      if (pGrounded) {
+        coyoteTimer.current = 0.11;
+        airJumpsUsed.current = 0;
+      } else {
+        coyoteTimer.current = Math.max(0, coyoteTimer.current - dt);
+      }
+
+      if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
+
+      // STRICT RULE: Only Flag Bears can jump in Battle Bear Flag!
+      if (playerCanJump && player.burnTimer <= 0) {
+        const wantsJump = jumpQueued.current > 0 || (k['Space'] && pGrounded);
+        if (wantsJump) {
+          if (coyoteTimer.current > 0) {
+            player.vy = 15.8 * gait.jumpMult;
+            coyoteTimer.current = 0;
+            jumpQueued.current = 0;
+            triggerJumpWave(nextPX, pGroundY, nextPZ);
+            audioEngine.playNote('E5', '16n');
+          } else if (gait.canDoubleJump && airJumpsUsed.current < 1 && jumpQueued.current > 0) {
+            player.vy = 14.2 * gait.jumpMult;
+            airJumpsUsed.current += 1;
+            jumpQueued.current = 0;
+            triggerJumpWave(nextPX, player.y, nextPZ);
+            audioEngine.playNote('A5', '16n');
+          }
+        }
+      } else {
+        jumpQueued.current = 0;
+      }
+
+      // Custom mode bounce pads (Flag Bears launch high; other roles bounce softly or only Flag)
+      if (bounceCd.current > 0) bounceCd.current -= dt;
+      if (!bbfRanked && playerCanJump && bounceCd.current <= 0) {
+        for (let i = 0; i < bbfObstacles.length; i++) {
+          const obs = bbfObstacles[i];
+          if (obs.kind !== 'bounce') continue;
+          if (Math.hypot(nextPX - obs.x, nextPZ - obs.z) < 3.4 && player.y <= pGroundY + 1.4) {
+            player.vy = 22.5;
+            bounceCd.current = 0.45;
+            triggerJumpWave(obs.x, pGroundY, obs.z);
+            audioEngine.playBounce();
+            addSplatter(obs.x, obs.z, obs.color, 3.4);
+            break;
+          }
+        }
+      }
+
+      player.vy -= 30 * dt;
+      player.x = nextPX;
+      player.z = nextPZ;
+      player.y += player.vy * dt;
+      if (player.y <= pGroundY) {
+        if (wasAirborne.current) {
+          triggerJumpWave(player.x, pGroundY, player.z);
+          addSplatter(player.x, player.z, playerTeamCfg.color, 1.5 * playerScale);
+        }
+        player.y = pGroundY;
+        player.vy = 0;
+        wasAirborne.current = false;
+      } else if (player.y > pGroundY + 0.25) {
+        wasAirborne.current = true;
+      }
+      player.airHeight = Math.max(0, player.y - pGroundY);
+      playerAirHeightRef.current = player.airHeight;
+      playerScaleRef.current = playerScale;
+      playerInvulnRef.current = player.invulnTimer > 0 || player.burnTimer > 0;
+
+      const pPlanarSpeed = Math.hypot(player.vx, player.vz);
+      isDashingRef.current = isDash && pPlanarSpeed > 3.5;
+      splatterTimer.current -= dt;
+      if (pPlanarSpeed > 4.5 && splatterTimer.current <= 0 && player.airHeight <= 0.15) {
+        splatterTimer.current = 0.3;
+        addSplatter(player.x, player.z, playerTeamCfg.color, 0.9 * playerScale * cubeScale);
+      }
+
+      // === 2) AUTONOMOUS CPU AI SIMULATION (All Teammates + Opponents) ===
+      for (let i = 1; i < actors.length; i++) {
+        const bot = actors[i];
+        const entry = squadBears[i - 1];
+        if (!entry) continue;
+
+        const steer = computeAiSteer(bot, actors, HALF, bbfObstacles, bbfRanked, t, scratch.aiSteer);
+        const speed = getRoleBaseSpeed(bot.role) * (steer.wantsDash ? 1.24 : 1.0);
+
+        if (bot.burnTimer <= 0 && (steer.moveX !== 0 || steer.moveZ !== 0)) {
+          bot.vx = THREE.MathUtils.lerp(bot.vx, steer.moveX * speed, 0.16);
+          bot.vz = THREE.MathUtils.lerp(bot.vz, steer.moveZ * speed, 0.16);
+          if (Math.hypot(bot.vx, bot.vz) > 0.6) {
+            bot.yaw = Math.atan2(bot.vx, bot.vz);
+          }
+        } else {
+          bot.vx = THREE.MathUtils.lerp(bot.vx, 0, 0.22);
+          bot.vz = THREE.MathUtils.lerp(bot.vz, 0, 0.22);
+        }
+
+        bot.x = Math.max(-HALF + 3, Math.min(HALF - 3, bot.x + bot.vx * dt));
+        bot.z = Math.max(-HALF + 3, Math.min(HALF - 3, bot.z + bot.vz * dt));
+        const gY = getHillHeight(bot.x, bot.z);
+
+        // STRICT RULE: Only Flag Bear AI can jump!
+        if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0) {
+          bot.vy = 14.8;
+        }
+        bot.vy -= 30 * dt;
+        bot.y += bot.vy * dt;
+        if (bot.y <= gY) {
+          bot.y = gY;
+          bot.vy = 0;
+        }
+        bot.airHeight = Math.max(0, bot.y - gY);
+
+        entry.airHeightRef.current = bot.airHeight;
+        entry.scaleRef.current = getScaleForTier(bot.scaleTier);
+        entry.invulnRef.current = bot.invulnTimer > 0 || bot.burnTimer > 0;
+      }
+
+      // === 3) FULL BEAR-VS-BEAR TAG & DIRECTIONAL FIRE INTERACTION RESOLUTION ===
+      const respawnActor = (loser: BbfActor, burnedByFire: boolean) => {
+        loser.scaleTier = clampScaleTier(loser.scaleTier - 1);
+        loser.resets += 1;
+        const sp = getTeamSpawnPos(loser.teamId, loser.seed + loser.resets);
+        loser.x = sp.x;
+        loser.z = sp.z;
+        loser.y = getHillHeight(sp.x, sp.z);
+        loser.vx = 0;
+        loser.vz = 0;
+        loser.vy = 0;
+        loser.airHeight = 0;
+        loser.invulnTimer = burnedByFire ? 0 : 2.4;
+        loser.burnTimer = burnedByFire ? 4.5 : 0;
+        loser.tagCooldown = 1.0;
+      };
+
+      const awardTag = (winner: BbfActor, loser: BbfActor, reasonNote?: string) => {
+        const pts = getTagPoints(loser.role);
+        winner.scaleTier = clampScaleTier(winner.scaleTier + 1);
+        winner.tags += 1;
+        winner.tagCooldown = 0.28;
+        scoreBbf(winner.teamId, pts);
+
+        const burned = winner.role === 'fire' && loser.role === 'flag';
+        const hitX = loser.x;
+        const hitZ = loser.z;
+        respawnActor(loser, burned);
+
+        addSplatter(hitX, hitZ, BBF_TEAMS[winner.teamId].color, 3.0);
+
+        const actionVerb = reasonNote
+          ? reasonNote
+          : burned
+          ? 'BURNED'
+          : loser.role === 'flora'
+          ? 'sacrificed'
+          : 'tagged';
+        pushBbfKillFeed(
+          `${winner.label} ${actionVerb} ${loser.label} (+${pts})`,
+          BBF_TEAMS[winner.teamId].color
+        );
+
+        if (winner.isPlayer) {
+          audioEngine.playBounce();
+          setToast(
+            `${reasonNote ? reasonNote.toUpperCase() + '! ' : ''}+${pts} pts · Size Tier ${winner.scaleTier + 1}/17 (${getScaleForTier(winner.scaleTier).toFixed(2)}×)`
+          );
+        } else if (loser.isPlayer) {
+          audioEngine.playNote('C3', '8n');
+          setToast(
+            burned
+              ? `BURNED by ${winner.label}! Frozen 4.5s · Shrunk to Tier ${loser.scaleTier + 1}/17`
+              : `Reset by ${winner.label}! Back to Genesis Zone · Tier ${loser.scaleTier + 1}/17`
+          );
+        }
+      };
+
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i];
+        if (a.burnTimer > 0) continue;
+        const scaleA = getScaleForTier(a.scaleTier);
+
+        for (let j = i + 1; j < actors.length; j++) {
+          const b = actors[j];
+          if (b.burnTimer > 0) continue;
+
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const scaleB = getScaleForTier(b.scaleTier);
+          const contactR = 2.15 * (scaleA + scaleB) + (a.isPlayer || b.isPlayer ? (gait.reachMult - 1) * 1.15 : 0);
+          const distSq = dx * dx + dz * dz;
+          if (distSq > contactR * contactR) continue;
+
+          // Flag Bears leaping cleanly high over ground taggers dodge the tag!
+          const vertGap = Math.abs(a.y - b.y);
+          if (vertGap > 2.35) continue;
+
+          if (a.tagCooldown <= 0 && b.tagCooldown <= 0) {
+            const outcome = resolveBbfInteraction(a, b);
+            if (outcome === 'mutual_ko') {
+              const mx = (a.x + b.x) * 0.5;
+              const mz = (a.z + b.z) * 0.5;
+              respawnActor(a, false);
+              respawnActor(b, false);
+              addSplatter(mx, mz, '#ef4444', 4.2);
+              pushBbfKillFeed(`HEAD-ON FIRE KO: ${a.label} & ${b.label} both reset!`, '#ef4444');
+              if (a.isPlayer || b.isPlayer) {
+                audioEngine.playNote('C3', '8n');
+                setToast(
+                  `HEAD-ON FIRE CLASH! Both took each other out · Tier ${(a.isPlayer ? a.scaleTier : b.scaleTier) + 1}/17`
+                );
+              }
+              continue;
+            } else if (outcome === 'a_wins') {
+              const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
+              awardTag(a, b, flank);
+              continue;
+            } else if (outcome === 'b_wins') {
+              const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
+              awardTag(b, a, flank);
+              continue;
+            }
+          }
+
+          // Non-tagging bears physically push apart so blocks feel solid
+          const dist = Math.sqrt(distSq) || 0.01;
+          const overlap = (contactR - dist) * 0.42;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          a.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.x - nx * overlap));
+          a.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.z - nz * overlap));
+          b.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.x + nx * overlap));
+          b.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.z + nz * overlap));
+        }
+      }
+
+      // === 4) CENTRAL UNION ZONE GAZEBO FLAG UNION CHECK ===
+      let pawFlagA = false;
+      let pawFlagB = false;
+      let clawFlagC = false;
+      let clawFlagD = false;
+
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i];
+        if (a.role !== 'flag' || a.burnTimer > 0) continue;
+        if (Math.hypot(a.x, a.z) <= UNION_ZONE_RADIUS) {
+          if (a.teamId === 0) pawFlagA = true;
+          else if (a.teamId === 1) pawFlagB = true;
+          else if (a.teamId === 2) clawFlagC = true;
+          else if (a.teamId === 3) clawFlagD = true;
+        }
+      }
+
+      const pawCount = (pawFlagA ? 1 : 0) + (pawFlagB ? 1 : 0);
+      const clawCount = (clawFlagC ? 1 : 0) + (clawFlagD ? 1 : 0);
+      setBbfUnionStatus(pawCount, clawCount);
+
+      if (pawCount === 2 || clawCount === 2) {
+        const alliance: 'The Paw' | 'The Claw' = pawCount === 2 ? 'The Paw' : 'The Claw';
+        if (alliance === 'The Paw') {
+          scoreBbf(0, 250);
+          scoreBbf(1, 250);
+        } else {
+          scoreBbf(2, 250);
+          scoreBbf(3, 250);
+        }
+        setBbfAllianceUnion(alliance);
         const scores = useGameStore.getState().bbfScore;
         let winner: BbfTeamId = 0;
         let best = scores[0];
@@ -516,89 +826,63 @@ export function BattleBearFlagScene() {
           }
         });
         setBbfWinner(winner);
+        setBbfMatchPhase('finished');
         audioEngine.playNote('C6', '4n');
-        addSplatter(0, 0, '#facc15', 9.0);
+        addSplatter(0, 0, '#facc15', 10.0);
+        pushBbfKillFeed(`${alliance.toUpperCase()} UNITED FLAGS! +250 pts each!`, '#facc15');
         setToast(
-          scores[0] === scores[1]
-            ? 'THE PAW UNITED FLAGS! +250 each — TIED! 49-yd Flag Bear Dash decides!'
-            : `THE PAW UNITED FLAGS! +250 each — ${BBF_TEAMS[winner].name} leads & wins!`
+          `${alliance.toUpperCase()} UNITED FLAGS! +250 each — ${BBF_TEAMS[winner].name} wins with ${scores[winner]} pts!`
         );
-      } else {
-        scoreBbf(0, 5);
-        audioEngine.playNote('A5', '8n');
-        addSplatter(playerPos.current.x, playerPos.current.z, '#38bdf8', 3.6);
-        setToast('Union Zone control! Bring Team A & B Flag Bears here for +250 each!');
+      }
+
+      // Sync player telemetry to HUD smoothly (~8Hz max)
+      hudSyncTimerRef.current -= dt;
+      if (hudSyncTimerRef.current <= 0) {
+        hudSyncTimerRef.current = 0.12;
+        setBbfPlayerTelemetry(player.scaleTier, player.tags, player.resets, player.burnTimer);
       }
     }
 
-    // Animate all 4 teams rolling & hopping across the huge 220×220 field & update radar in-place
-    if (tagCooldown.current > 0) tagCooldown.current -= dt;
+    // === 5) SYNC 3D TRANSFORMS & RADAR ===
+    if (playerGroup.current) {
+      playerGroup.current.position.set(player.x, getHillHeight(player.x, player.z), player.z);
+    }
+    bbfRadarState.playerX = player.x;
+    bbfRadarState.playerZ = player.z;
+    bbfRadarState.playerTeamId = player.teamId;
+    bbfRadarState.playerRole = player.role;
+    bbfRadarState.playerYaw = player.yaw;
+
     const radarBots = bbfRadarState.bots;
-    for (let idx = 0; idx < squadBears.length; idx++) {
-      const sb = squadBears[idx];
-      const ref = botRefs.current[idx];
-      if (!ref) continue;
-      const bx = Math.max(-HALF + 4, Math.min(HALF - 4, sb.homeX + Math.cos(t * sb.speed + sb.phase) * sb.radius));
-      const bz = Math.max(-HALF + 4, Math.min(HALF - 4, sb.homeZ + Math.sin(t * (sb.speed * 1.12) + sb.phase) * sb.radius));
-      const by = getHillHeight(bx, bz);
-      ref.position.set(bx, by, bz);
-
-      if (radarBots[idx]) {
-        radarBots[idx].x = bx;
-        radarBots[idx].z = bz;
+    for (let i = 1; i < actors.length; i++) {
+      const bot = actors[i];
+      const ref = botRefs.current[i - 1];
+      if (ref) {
+        ref.position.set(bot.x, getHillHeight(bot.x, bot.z), bot.z);
       }
-
-      if (sb.teamId >= 2 && tagCooldown.current <= 0) {
-        const d = Math.hypot(playerPos.current.x - bx, playerPos.current.z - bz);
-        if (d < 3.4 * gait.reachMult) {
-          if (canReset(bbfPlayerRole, sb.role)) {
-            tagCooldown.current = 1.6;
-            const pts = sb.role === 'flora' ? 2 : 5;
-            scoreBbf(0, pts);
-            audioEngine.playBounce();
-            addSplatter(bx, bz, sb.roleColor, 3.2);
-            setToast(
-              sb.role === 'flora'
-                ? 'Flora Sacrifice! "Root, root, root!" Team A +2 pts!'
-                : `RESET! ${bbfPlayerRole.toUpperCase()} reset ${BBF_TEAMS[sb.teamId].name} ${sb.role.toUpperCase()}! +5 pts`
-            );
-          } else if (canReset(sb.role, bbfPlayerRole)) {
-            tagCooldown.current = 2.0;
-            scoreBbf(sb.teamId, 5);
-            audioEngine.playNote('C3', '8n');
-            addSplatter(playerPos.current.x, playerPos.current.z, '#ef4444', 3.4);
-            playerPos.current.set(-84, getHillHeight(-84, 84), 84);
-            playerVel.current.set(0, 0, 0);
-            airHeightRef.current = 0;
-            if (bbfPlayerRole === 'flag' && sb.role === 'fire') {
-              burnTimer.current = 4.0;
-              setToast('BURNED by Fire Bear! Team A reset to Genesis Zone! (Official: 90s Burn)');
-            } else {
-              setToast(`Reset by ${BBF_TEAMS[sb.teamId].name} ${sb.role.toUpperCase()}! +5 to them — back to Genesis Zone!`);
-            }
-          }
-        }
+      const dot = radarBots[i - 1];
+      if (dot) {
+        dot.x = bot.x;
+        dot.z = bot.z;
+        dot.burned = bot.burnTimer > 0;
+        dot.scaleTier = bot.scaleTier;
       }
     }
 
-    // Dynamic stadium camera supporting Close / Wide / Stadium Overview
+    // === 6) ORBITAL CAMERA (Q/R Rotate + Hold Y Free Drag + Close / Wide / Stadium Zoom) ===
     if (bbfCameraView === 'stadium') {
-      scratch.targetCam.set(playerPos.current.x * 0.25, 118, 162);
-      camera.position.lerp(scratch.targetCam, 0.08);
-      camera.lookAt(playerPos.current.x * 0.15, 2.0, playerPos.current.z * 0.15);
-    } else if (bbfCameraView === 'close') {
-      const pull = bodyBlocks.length >= 6 ? 3.5 : 0;
-      scratch.targetCam.set(playerPos.current.x, playerPos.current.y + 11.5 + pull * 0.5, playerPos.current.z + 18.5 + pull);
+      computeCameraPos(player.x * 0.22, 4.0, player.z * 0.22, 195, scratch.targetCam);
       camera.position.lerp(scratch.targetCam, 0.1);
-      camera.lookAt(playerPos.current.x, playerPos.current.y + 1.8, playerPos.current.z - 6.0);
+      camera.lookAt(player.x * 0.15, 2.5, player.z * 0.15);
+    } else if (bbfCameraView === 'close') {
+      const pull = bodyBlocks.length >= 6 ? 4.5 : 0;
+      computeCameraPos(player.x, player.y + 2.2, player.z, 22 + pull, scratch.targetCam);
+      camera.position.lerp(scratch.targetCam, 0.14);
+      camera.lookAt(player.x, player.y + 2.0, player.z);
     } else {
-      scratch.targetCam.set(
-        playerPos.current.x * 0.86,
-        playerPos.current.y + 26.0,
-        playerPos.current.z + 40.0
-      );
-      camera.position.lerp(scratch.targetCam, 0.08);
-      camera.lookAt(playerPos.current.x * 0.72, playerPos.current.y + 1.5, playerPos.current.z - 12.0);
+      computeCameraPos(player.x, player.y + 2.4, player.z, 46, scratch.targetCam);
+      camera.position.lerp(scratch.targetCam, 0.12);
+      camera.lookAt(player.x, player.y + 2.0, player.z);
     }
   });
 
@@ -609,6 +893,7 @@ export function BattleBearFlagScene() {
     [-HALF - 8, HALF + 8],
     [HALF + 8, HALF + 8],
   ];
+  const initialPlayerSpawn = getTeamSpawnPos(bbfPlayerTeam, 0);
 
   return (
     <group>
@@ -681,7 +966,7 @@ export function BattleBearFlagScene() {
       {/* Dynamic Jump / Landing Shockwave Ring */}
       <mesh ref={jumpWaveRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -50, 0]}>
         <ringGeometry args={[0.72, 1.0, 28]} />
-        <meshBasicMaterial color={BBF_TEAMS[0].color} transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color={playerTeamCfg.color} transparent opacity={0} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
 
       {/* 4 Corner Genesis Zones (A+B = The Paw, C+D = The Claw) */}
@@ -697,7 +982,6 @@ export function BattleBearFlagScene() {
               <ringGeometry args={[15.8, 17.2, 28]} />
               <meshBasicMaterial color={team.color} transparent opacity={0.95} side={THREE.DoubleSide} />
             </mesh>
-            {/* Tall Corner Flag Banner Pole */}
             <mesh position={[Math.sign(team.cornerX) * 12.5, 7.5, Math.sign(team.cornerZ) * 12.5]}>
               <cylinderGeometry args={[0.28, 0.36, 15.0, 8]} />
               <meshStandardMaterial color="#e2e8f0" metalness={0.78} roughness={0.25} />
@@ -749,7 +1033,6 @@ export function BattleBearFlagScene() {
               <planeGeometry args={[9.0, 3.1]} />
               <meshBasicMaterial color="#fef08a" />
             </mesh>
-            {/* Volumetric Additive Floodlight Shaft angling toward center turf */}
             <mesh position={[0, -21, 24]} rotation={[-0.78, 0, 0]}>
               <coneGeometry args={[18, 56, 16, 1, true]} />
               <meshBasicMaterial
@@ -821,7 +1104,6 @@ export function BattleBearFlagScene() {
           <boxGeometry args={[1.1, 0.56, 0.06]} />
           <meshStandardMaterial color="#facc15" emissive="#ca8a04" emissiveIntensity={0.55} />
         </mesh>
-        {/* Subtle Golden Vertical Union Zone Landmark Beacon */}
         <mesh position={[0, 14.5, 0]}>
           <cylinderGeometry args={[0.4, 2.4, 22, 14, 1, true]} />
           <meshBasicMaterial
@@ -888,11 +1170,11 @@ export function BattleBearFlagScene() {
           );
         })}
 
-      {/* 4 Official Teams of Rolling & Jumping Bear Cubes (Team A+B = The Paw, Team C+D = The Claw) */}
+      {/* 4 Official Teams of Autonomous AI Bear Cubes (Only Flag Bears Jump; All Scale Across 17 Tiers!) */}
       {squadBears.map((sb, i) => (
         <group
           key={sb.key}
-          position={[sb.homeX, getHillHeight(sb.homeX, sb.homeZ), sb.homeZ]}
+          position={[sb.spawnX, getHillHeight(sb.spawnX, sb.spawnZ), sb.spawnZ]}
           ref={(el) => {
             botRefs.current[i] = el;
           }}
@@ -907,13 +1189,18 @@ export function BattleBearFlagScene() {
             roleColor={sb.roleColor}
             isFlagBear={sb.role === 'flag'}
             castShadow={false}
-            autoHop={sb.autoHop}
+            airHeightRef={sb.airHeightRef}
+            dynamicScaleRef={sb.scaleRef}
+            invulnRef={sb.invulnRef}
           />
         </group>
       ))}
 
-      {/* Player Freeform 1–9 Block Articulated Cubivore Bear Creature (Team A — The Paw) */}
-      <group ref={playerGroup} position={[-82, getHillHeight(-82, 82), 82]}>
+      {/* Player Freeform 1–9 Block Articulated Cubivore Bear Creature */}
+      <group
+        ref={playerGroup}
+        position={[initialPlayerSpawn.x, getHillHeight(initialPlayerSpawn.x, initialPlayerSpawn.z), initialPlayerSpawn.z]}
+      >
         <BearCharacter
           imageUrl={selectedBear.imageUrl}
           palette={palette}
@@ -921,14 +1208,16 @@ export function BattleBearFlagScene() {
           scale={cubeScale}
           isAnimated={selectedBear.isAnimated}
           isLegacy={selectedBear.isLegacy}
-          teamColor={BBF_TEAMS[0].color}
+          teamColor={playerTeamCfg.color}
           roleColor={BBF_ROLE_BELT_COLORS[bbfPlayerRole]}
           isFlagBear={bbfPlayerRole === 'flag'}
           isPlayer
           castShadow
           bodyBlocks={bodyBlocks}
-          airHeightRef={airHeightRef}
+          airHeightRef={playerAirHeightRef}
           isDashingRef={isDashingRef}
+          dynamicScaleRef={playerScaleRef}
+          invulnRef={playerInvulnRef}
         />
       </group>
     </group>

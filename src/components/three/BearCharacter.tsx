@@ -644,6 +644,10 @@ interface BearCharacterProps {
   airHeightRef?: React.MutableRefObject<number>;
   /** Optional ref indicating active Shift Dash / Cubivore Chomp-Lunge. */
   isDashingRef?: React.MutableRefObject<boolean>;
+  /** Optional ref supplying a live dynamic scale multiplier (e.g. BBF 17-tier tag/reset scaling) with zero re-renders. */
+  dynamicScaleRef?: React.MutableRefObject<number>;
+  /** Optional ref indicating temporary spawn invulnerability blink. */
+  invulnRef?: React.MutableRefObject<boolean>;
   /** Optional periodic jump config for roaming NPC / Boss blocks. */
   autoHop?: AutoHopConfig;
 }
@@ -668,6 +672,8 @@ export const BearCharacter = memo(function BearCharacter({
   bodyBlocks,
   airHeightRef,
   isDashingRef,
+  dynamicScaleRef,
+  invulnRef,
   autoHop,
 }: BearCharacterProps) {
   const rootRef = useRef<THREE.Group>(null);
@@ -889,6 +895,15 @@ export const BearCharacter = memo(function BearCharacter({
           }
         }
       }
+    }
+
+    if (rootRef.current && dynamicScaleRef) {
+      const targetS = Math.max(0.4, Math.min(2.2, dynamicScaleRef.current));
+      const curS = THREE.MathUtils.lerp(rootRef.current.scale.x, targetS, Math.min(1, delta * 9));
+      rootRef.current.scale.set(curS, curS, curS);
+    }
+    if (jumpLiftRef.current && invulnRef) {
+      jumpLiftRef.current.visible = invulnRef.current ? Math.floor(t * 14) % 2 === 0 : true;
     }
 
     if (shadowRef.current) {

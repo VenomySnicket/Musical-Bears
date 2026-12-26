@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
+  Camera,
   Eye,
+  Flame,
   Flag,
   Hammer,
   Mountain,
@@ -12,25 +14,28 @@ import {
   Sparkles,
   Trash2,
   UserCircle2,
+  Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useGameStore } from './lib/store';
 import { getCubivoreGait, MAX_BODY_BLOCKS } from './lib/cubivore';
+import { BBF_SCALE_COUNT, canRoleJumpInBbf, getScaleForTier } from './lib/bbfEngine';
 import { bbfRadarState } from './lib/bbfRadar';
+import { cameraOrbitInput } from './lib/useCameraOrbit';
 import {
   BBF_FORMAT_COUNTS,
   BBF_ROLE_BELT_COLORS,
+  BBF_ROLE_LABELS,
   BBF_TEAMS,
   type BbfCameraView,
-  type BbfFormat,
-  type BbfRole,
 } from './types';
 import { sampleBearPalette } from './lib/palette';
 import { audioEngine } from './lib/audio';
 import { PuzzleTundraScene } from './components/three/PuzzleTundraScene';
 import { BattleBearFlagScene } from './components/three/BattleBearFlagScene';
 import { BuilderModal, EvolutionModal, JukeboxModal, MerchModal, RosterModal } from './components/ui/Modals';
+import { BbfCountdownOverlay, BbfLobbyOverlay, BbfMatchSummaryOverlay } from './components/ui/BbfLobbyModal';
 
 /** Lightweight ~15 FPS canvas mini-map showing the huge 100×100 yd Battle Bear Flag field. */
 function BbfMiniMap() {
@@ -79,39 +84,40 @@ function BbfMiniMap() {
 
       // Central Union Zone Gazebo
       ctx.beginPath();
-      ctx.arc(sz / 2, sz / 2, 7, 0, Math.PI * 2);
+      ctx.arc(sz / 2, sz / 2, 7.5, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
       ctx.fill();
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // All 4-team rolling bear cubes
+      // All 4-team autonomous AI bear cubes
       const bots = bbfRadarState.bots;
       for (let i = 0; i < bots.length; i++) {
         const b = bots[i];
         const bx = toPx(b.x);
         const by = toPx(b.z);
         ctx.beginPath();
-        ctx.arc(bx, by, b.role === 'flag' ? 3.2 : 2.1, 0, Math.PI * 2);
-        ctx.fillStyle = BBF_TEAMS[b.teamId].color;
+        ctx.arc(bx, by, b.role === 'flag' ? 3.4 : 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = b.burned ? '#ef4444' : BBF_TEAMS[b.teamId].color;
         ctx.fill();
         if (b.role === 'flag') {
           ctx.strokeStyle = '#facc15';
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1.2;
           ctx.stroke();
         }
       }
 
-      // Player cube dot
+      // Player cube dot (rendered in player's chosen team color w/ bright white ring)
       const px = toPx(bbfRadarState.playerX);
       const py = toPx(bbfRadarState.playerZ);
+      const pTeam = BBF_TEAMS[bbfRadarState.playerTeamId] ?? BBF_TEAMS[0];
       ctx.beginPath();
-      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.4, 0, Math.PI * 2);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = pTeam.color;
+      ctx.lineWidth = 2.0;
       ctx.stroke();
     }, 66);
 
@@ -148,7 +154,6 @@ export default function App() {
   const shirleysBonked = useGameStore((s) => s.shirleysBonked);
   const lmoPickupsCollected = useGameStore((s) => s.lmoPickupsCollected);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
-  const setBbfRanked = useGameStore((s) => s.setBbfRanked);
   const bbfCameraView = useGameStore((s) => s.bbfCameraView);
   const setBbfCameraView = useGameStore((s) => s.setBbfCameraView);
   const bbfScore = useGameStore((s) => s.bbfScore);
@@ -167,15 +172,49 @@ export default function App() {
   const levelCleared = useGameStore((s) => s.levelCleared);
   const advanceTundraLevel = useGameStore((s) => s.advanceTundraLevel);
   const setShowEvolution = useGameStore((s) => s.setShowEvolution);
+
+  // Battle Bear Flag live match state
+  const bbfMatchPhase = useGameStore((s) => s.bbfMatchPhase);
+  const returnToBbfLobby = useGameStore((s) => s.returnToBbfLobby);
   const bbfFormat = useGameStore((s) => s.bbfFormat);
-  const setBbfFormat = useGameStore((s) => s.setBbfFormat);
+  const bbfPlayerTeam = useGameStore((s) => s.bbfPlayerTeam);
   const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
-  const setBbfPlayerRole = useGameStore((s) => s.setBbfPlayerRole);
-  const bbfAllianceUnion = useGameStore((s) => s.bbfAllianceUnion);
-  const bbfWinner = useGameStore((s) => s.bbfWinner);
-  const resetBbf = useGameStore((s) => s.resetBbf);
+  const bbfPlayerScaleTier = useGameStore((s) => s.bbfPlayerScaleTier);
+  const bbfPlayerTags = useGameStore((s) => s.bbfPlayerTags);
+  const bbfPlayerResets = useGameStore((s) => s.bbfPlayerResets);
+  const bbfPlayerBurnLeft = useGameStore((s) => s.bbfPlayerBurnLeft);
+  const bbfUnionStatus = useGameStore((s) => s.bbfUnionStatus);
+  const bbfKillFeed = useGameStore((s) => s.bbfKillFeed);
+
+  // Local mirror for Free-Cam button state (desktop Hold Y or touch toggle)
+  const [freeCamUiActive, setFreeCamUiActive] = useState(false);
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'KeyY') setFreeCamUiActive(true);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'KeyY') setFreeCamUiActive(cameraOrbitInput.touchFreeCamEnabled);
+    };
+    const blur = () => setFreeCamUiActive(cameraOrbitInput.touchFreeCamEnabled);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  const toggleTouchFreeCam = () => {
+    cameraOrbitInput.touchFreeCamEnabled = !cameraOrbitInput.touchFreeCamEnabled;
+    setFreeCamUiActive(cameraOrbitInput.touchFreeCamEnabled || cameraOrbitInput.yKeyHeld);
+  };
 
   const gait = getCubivoreGait(bodyBlocks);
+  const playerTeamCfg = BBF_TEAMS[bbfPlayerTeam];
+  const playerCanJumpInBbf = canRoleJumpInBbf(bbfPlayerRole);
 
   // Sample exact dominant colors from the active bear's OpenSea portrait!
   useEffect(() => {
@@ -229,7 +268,7 @@ export default function App() {
       </Canvas>
 
       {/* Top Bar */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-2 p-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-50 flex flex-wrap items-center justify-between gap-2 p-3">
         <div className="pointer-events-auto hud-glass flex items-center gap-2 rounded-2xl px-3 py-2 shadow-xl">
           <img
             src={selectedBear.imageUrl}
@@ -261,6 +300,17 @@ export default function App() {
 
         {/* Right Action Buttons */}
         <div className="pointer-events-auto hud-glass flex items-center gap-1.5 rounded-2xl px-2.5 py-2 shadow-xl">
+          <button
+            onClick={toggleTouchFreeCam}
+            className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
+              freeCamUiActive
+                ? 'bg-emerald-400 text-slate-950 ring-1 ring-emerald-200'
+                : 'bg-white/10 text-slate-200 hover:bg-white/20'
+            }`}
+            title="Hold Y + Drag (mouse/finger) or click to toggle Free Camera Orbit"
+          >
+            <Camera className="h-3.5 w-3.5" /> {freeCamUiActive ? 'Free Cam ON' : 'Free Cam (Y)'}
+          </button>
           <button
             onClick={() => setShowRoster(true)}
             className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20"
@@ -304,8 +354,46 @@ export default function App() {
         </div>
       </div>
 
+      {/* Live Battle Bear Flag Union Zone Status & Kill Feed (shown during live match) */}
+      {mode === 'bbf' && bbfMatchPhase === 'playing' && (
+        <>
+          {/* Center Top Gazebo Union Progress */}
+          <div className="pointer-events-none absolute left-1/2 top-16 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+            <div className="hud-glass flex items-center gap-3 rounded-full px-4 py-1 text-[11px] font-bold shadow-lg">
+              <span className="text-sky-300">
+                Paw Flags in Gazebo: <strong className="font-mono text-white">{bbfUnionStatus.pawFlagsIn}/2</strong>
+              </span>
+              <span className="text-amber-300">★</span>
+              <span className="text-rose-300">
+                Claw Flags in Gazebo: <strong className="font-mono text-white">{bbfUnionStatus.clawFlagsIn}/2</strong>
+              </span>
+            </div>
+            {bbfPlayerBurnLeft > 0.05 && (
+              <div className="flex items-center gap-1.5 rounded-full border border-rose-400/60 bg-rose-600/90 px-3.5 py-1 font-mono text-xs font-black text-white shadow-xl">
+                <Flame className="h-3.5 w-3.5" /> BURNED! Frozen for {bbfPlayerBurnLeft.toFixed(1)}s
+              </div>
+            )}
+          </div>
+
+          {/* Left Live Tag / Kill Feed */}
+          {bbfKillFeed.length > 0 && (
+            <div className="pointer-events-none absolute left-3 top-20 z-20 hidden w-72 flex-col gap-1 md:flex">
+              {bbfKillFeed.map((item) => (
+                <div
+                  key={item.id}
+                  className="hud-glass flex items-center gap-2 rounded-lg px-2.5 py-1 text-[10px] font-semibold text-slate-100 shadow"
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="truncate">{item.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
       {/* Live Field Radar Mini-Map in Battle Bear Flag */}
-      {mode === 'bbf' && <BbfMiniMap />}
+      {mode === 'bbf' && bbfMatchPhase !== 'lobby' && <BbfMiniMap />}
 
       {/* Mode-Specific Bottom HUD */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-2 p-3">
@@ -350,7 +438,7 @@ export default function App() {
               </div>
             )}
           </div>
-        ) : (
+        ) : bbfMatchPhase !== 'lobby' ? (
           <div className="pointer-events-auto hud-glass flex flex-wrap items-center gap-2 rounded-2xl px-3.5 py-2.5 text-xs shadow-xl">
             {/* Official 4-Team Scoreboard: The Paw (A+B) vs The Claw (C+D) */}
             <div className="flex items-center gap-1.5 font-mono font-bold">
@@ -362,32 +450,27 @@ export default function App() {
               <span style={{ color: BBF_TEAMS[2].color }}>C:{bbfScore[2]}</span>
               <span style={{ color: BBF_TEAMS[3].color }}>D:{bbfScore[3]}</span>
             </div>
-            {bbfAllianceUnion && (
-              <button
-                onClick={resetBbf}
-                className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-black text-slate-950 hover:bg-amber-300"
-              >
-                {bbfAllianceUnion} UNION! {bbfWinner !== null ? `${BBF_TEAMS[bbfWinner].name} Wins` : ''} · Reset
-              </button>
-            )}
+
             <div className="h-5 w-px bg-white/15" />
-            {/* Elemental Role Switcher */}
-            <div className="flex items-center gap-1">
-              {(['flag', 'fire', 'water', 'wind', 'flora'] as BbfRole[]).map((role) => (
-                <button
-                  key={role}
-                  onClick={() => setBbfPlayerRole(role)}
-                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-bold uppercase transition ${
-                    bbfPlayerRole === role ? 'bg-white text-slate-950' : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                  }`}
-                  title={`Play as ${role} bear`}
-                >
-                  <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: BBF_ROLE_BELT_COLORS[role] }} />
-                  {role}
-                </button>
-              ))}
+
+            {/* Locked-In Seat + Live 17-Tier Size & Tag Stats */}
+            <div className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: playerTeamCfg.color }} />
+              <span className="text-white">{playerTeamCfg.name}</span>
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: BBF_ROLE_BELT_COLORS[bbfPlayerRole] }} />
+              <span className="text-amber-200">{BBF_ROLE_LABELS[bbfPlayerRole]}</span>
             </div>
+
+            <div className="flex items-center gap-2 font-mono text-[11px]">
+              <span className="rounded bg-amber-400/20 px-2 py-0.5 font-bold text-amber-200" title="Grow on Tag, Shrink on Reset (17 scales)">
+                Size {bbfPlayerScaleTier + 1}/{BBF_SCALE_COUNT} ({getScaleForTier(bbfPlayerScaleTier).toFixed(2)}×)
+              </span>
+              <span className="text-emerald-300">Tags:{bbfPlayerTags}</span>
+              <span className="text-rose-300">Resets:{bbfPlayerResets}</span>
+            </div>
+
             <div className="h-5 w-px bg-white/15" />
+
             <button
               onClick={() => {
                 const order: BbfCameraView[] = ['wide', 'stadium', 'close'];
@@ -395,29 +478,15 @@ export default function App() {
                 setBbfCameraView(next);
               }}
               className="flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 font-bold capitalize text-sky-200 hover:bg-white/20"
-              title="Cycle camera zoom (Wide / Stadium Overview / Close)"
+              title="Cycle camera distance (Wide / Stadium / Close)"
             >
               <Eye className="h-3.5 w-3.5" /> {bbfCameraView}
             </button>
-            <button
-              onClick={() => setBbfRanked(!bbfRanked)}
-              className={`rounded-lg px-2.5 py-1 font-bold transition ${
-                bbfRanked ? 'bg-sky-500 text-slate-950' : 'bg-purple-500 text-white'
-              }`}
-            >
-              {bbfRanked ? 'Ranked' : 'Custom'}
-            </button>
-            <button
-              onClick={() => {
-                const order: BbfFormat[] = ['traditional', 'double', 'triple'];
-                const next = order[(order.indexOf(bbfFormat) + 1) % order.length];
-                setBbfFormat(next);
-              }}
-              className="rounded-lg bg-white/10 px-2.5 py-1 font-mono font-bold text-emerald-300 hover:bg-white/20"
-              title="Cycle official 4-team match size"
-            >
+
+            <span className="rounded-lg bg-white/5 px-2 py-1 font-mono text-[10px] text-emerald-300">
               {BBF_FORMAT_COUNTS[bbfFormat].label}
-            </button>
+            </span>
+
             {!bbfRanked && (
               <>
                 <button
@@ -442,20 +511,39 @@ export default function App() {
                 </button>
               </>
             )}
+
+            <button
+              onClick={returnToBbfLobby}
+              className="flex items-center gap-1 rounded-lg bg-amber-400/20 px-2.5 py-1 font-bold text-amber-200 hover:bg-amber-400/35"
+              title="Return to Match Lobby to change Team, Role, or Format"
+            >
+              <Users className="h-3.5 w-3.5" /> Lobby
+            </button>
           </div>
+        ) : (
+          <div />
         )}
 
         <div className="hud-glass hidden rounded-xl px-3 py-1.5 font-mono text-[11px] text-slate-300 sm:block">
-          WASD / Arrows Move · Space Jump{gait.canDoubleJump ? ' ×2' : ''} · Shift Dash
+          {mode === 'tundra'
+            ? `WASD Move · Q/R Rotate · Hold Y+Drag Cam · Space Jump${gait.canDoubleJump ? ' ×2' : ''} · Shift Dash`
+            : `WASD Move · Q/R Rotate · Hold Y+Drag Cam · ${
+                playerCanJumpInBbf ? `Space Jump${gait.canDoubleJump ? ' ×2' : ''}` : 'Jump: Flag Only'
+              } · Shift Dash`}
         </div>
       </div>
 
       {/* Toast Notification */}
       {toast && (
-        <div className="pointer-events-none absolute left-1/2 top-20 z-30 -translate-x-1/2 rounded-full border border-sky-400/40 bg-slate-950/90 px-4 py-2 text-xs font-bold text-sky-200 shadow-2xl">
+        <div className="pointer-events-none absolute left-1/2 top-28 z-50 -translate-x-1/2 rounded-full border border-sky-400/40 bg-slate-950/90 px-4 py-2 text-xs font-bold text-sky-200 shadow-2xl">
           {toast}
         </div>
       )}
+
+      {/* Battle Bear Flag Match Lobby, Countdown & Match Summary */}
+      <BbfLobbyOverlay />
+      <BbfCountdownOverlay />
+      <BbfMatchSummaryOverlay />
 
       {/* Modals */}
       <RosterModal />

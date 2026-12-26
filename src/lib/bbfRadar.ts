@@ -5,6 +5,8 @@ export interface RadarDot {
   z: number;
   teamId: BbfTeamId;
   role: BbfRole;
+  burned?: boolean;
+  scaleTier?: number;
 }
 
 /**
@@ -15,10 +17,16 @@ export const bbfRadarState: {
   fieldHalf: number;
   playerX: number;
   playerZ: number;
+  playerTeamId: BbfTeamId;
+  playerRole: BbfRole;
+  playerYaw: number;
   bots: RadarDot[];
 } = {
   fieldHalf: 110,
   playerX: -82,
   playerZ: 82,
+  playerTeamId: 0,
+  playerRole: 'flag',
+  playerYaw: 0,
   bots: [],
 };

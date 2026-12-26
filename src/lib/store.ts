@@ -3,6 +3,8 @@ import catalogData from '../data/liveCatalog.json';
 import type {
   BbfCameraView,
   BbfFormat,
+  BbfKillFeedItem,
+  BbfMatchPhase,
   BbfObstacle,
   BbfRole,
   BbfTeamId,
@@ -13,6 +15,7 @@ import type {
   SongZone,
 } from '../types';
 import { LEGACY_ONLY_MATERIALS } from '../types';
+import { BBF_DEFAULT_SCALE_TIER } from './bbfEngine';
 import {
   coordKey,
   getCubivoreGait,
@@ -165,7 +168,18 @@ interface GameState {
   splatters: ColorSplatter[];
   addSplatter: (x: number, z: number, color: string, radius?: number) => void;
 
-  // BBF 4-Team Official Rules (The Paw: A+B vs The Claw: C+D)
+  // BBF 4-Team Official Rules (The Paw: A+B vs The Claw: C+D) & Pre-Match Lobby
+  bbfMatchPhase: BbfMatchPhase;
+  setBbfMatchPhase: (p: BbfMatchPhase) => void;
+  bbfMatchId: number;
+  bbfPlayerTeam: BbfTeamId;
+  setBbfPlayerTeam: (t: BbfTeamId) => void;
+  bbfRoleLocked: boolean;
+  setBbfRoleLocked: (v: boolean) => void;
+  bbfCountdown: number;
+  setBbfCountdown: (n: number) => void;
+  startBbfMatch: () => void;
+  returnToBbfLobby: () => void;
   bbfScore: [number, number, number, number];
   scoreBbf: (team: BbfTeamId, pts: number) => void;
   resetBbf: () => void;
@@ -173,6 +187,21 @@ interface GameState {
   setBbfFormat: (f: BbfFormat) => void;
   bbfPlayerRole: BbfRole;
   setBbfPlayerRole: (r: BbfRole) => void;
+  bbfPlayerScaleTier: number;
+  bbfPlayerPeakTier: number;
+  bbfPlayerTags: number;
+  bbfPlayerResets: number;
+  bbfPlayerBurnLeft: number;
+  setBbfPlayerTelemetry: (
+    scaleTier: number,
+    tags: number,
+    resets: number,
+    burnLeft: number
+  ) => void;
+  bbfUnionStatus: { pawFlagsIn: number; clawFlagsIn: number };
+  setBbfUnionStatus: (pawFlagsIn: number, clawFlagsIn: number) => void;
+  bbfKillFeed: BbfKillFeedItem[];
+  pushBbfKillFeed: (text: string, color: string) => void;
   bbfAllianceUnion: null | 'The Paw' | 'The Claw';
   setBbfAllianceUnion: (a: null | 'The Paw' | 'The Claw') => void;
   bbfWinner: null | BbfTeamId;
@@ -206,11 +235,18 @@ interface GameState {
 }
 
 let splatterSeq = 1;
+let killFeedSeq = 1;
 let toastTimer: number | null = null;
 
 export const useGameStore = create<GameState>((set, get) => ({
   mode: 'tundra',
-  setMode: (mode) => set({ mode }),
+  setMode: (mode) => {
+    if (mode === 'bbf' && get().bbfMatchPhase !== 'playing') {
+      set({ mode, bbfMatchPhase: 'lobby', bbfRoleLocked: false });
+    } else {
+      set({ mode });
+    }
+  },
 
   selectedBear: defaultBear,
   selectBear: (bear) => {
@@ -476,6 +512,41 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { splatters: next.slice(-54) };
     }),
 
+  bbfMatchPhase: 'lobby',
+  setBbfMatchPhase: (bbfMatchPhase) => set({ bbfMatchPhase }),
+  bbfMatchId: 1,
+  bbfPlayerTeam: 0,
+  setBbfPlayerTeam: (bbfPlayerTeam) => set({ bbfPlayerTeam, bbfRoleLocked: false }),
+  bbfRoleLocked: false,
+  setBbfRoleLocked: (bbfRoleLocked) => set({ bbfRoleLocked }),
+  bbfCountdown: 0,
+  setBbfCountdown: (bbfCountdown) => set({ bbfCountdown }),
+  startBbfMatch: () =>
+    set((s) => ({
+      bbfMatchPhase: 'countdown',
+      bbfMatchId: s.bbfMatchId + 1,
+      bbfCountdown: 3,
+      bbfScore: [0, 0, 0, 0],
+      bbfAllianceUnion: null,
+      bbfWinner: null,
+      bbfPlayerScaleTier: BBF_DEFAULT_SCALE_TIER,
+      bbfPlayerPeakTier: BBF_DEFAULT_SCALE_TIER,
+      bbfPlayerTags: 0,
+      bbfPlayerResets: 0,
+      bbfPlayerBurnLeft: 0,
+      bbfUnionStatus: { pawFlagsIn: 0, clawFlagsIn: 0 },
+      bbfKillFeed: [],
+      splatters: [],
+    })),
+  returnToBbfLobby: () =>
+    set({
+      bbfMatchPhase: 'lobby',
+      bbfRoleLocked: false,
+      bbfCountdown: 0,
+      bbfAllianceUnion: null,
+      bbfWinner: null,
+      bbfUnionStatus: { pawFlagsIn: 0, clawFlagsIn: 0 },
+    }),
   bbfScore: [0, 0, 0, 0],
   scoreBbf: (team, pts) =>
     set((s) => {
@@ -483,16 +554,51 @@ export const useGameStore = create<GameState>((set, get) => ({
       next[team] += pts;
       return { bbfScore: next };
     }),
-  resetBbf: () =>
-    set({
-      bbfScore: [0, 0, 0, 0],
-      bbfAllianceUnion: null,
-      bbfWinner: null,
-    }),
+  resetBbf: () => get().startBbfMatch(),
   bbfFormat: 'traditional',
-  setBbfFormat: (bbfFormat) => set({ bbfFormat }),
+  setBbfFormat: (bbfFormat) => set({ bbfFormat, bbfRoleLocked: false }),
   bbfPlayerRole: 'flag',
-  setBbfPlayerRole: (bbfPlayerRole) => set({ bbfPlayerRole }),
+  setBbfPlayerRole: (bbfPlayerRole) => set({ bbfPlayerRole, bbfRoleLocked: false }),
+  bbfPlayerScaleTier: BBF_DEFAULT_SCALE_TIER,
+  bbfPlayerPeakTier: BBF_DEFAULT_SCALE_TIER,
+  bbfPlayerTags: 0,
+  bbfPlayerResets: 0,
+  bbfPlayerBurnLeft: 0,
+  setBbfPlayerTelemetry: (scaleTier, tags, resets, burnLeft) =>
+    set((s) => {
+      const peak = Math.max(s.bbfPlayerPeakTier, scaleTier);
+      if (
+        s.bbfPlayerScaleTier === scaleTier &&
+        s.bbfPlayerPeakTier === peak &&
+        s.bbfPlayerTags === tags &&
+        s.bbfPlayerResets === resets &&
+        Math.abs(s.bbfPlayerBurnLeft - burnLeft) < 0.08
+      ) {
+        return s;
+      }
+      return {
+        bbfPlayerScaleTier: scaleTier,
+        bbfPlayerPeakTier: peak,
+        bbfPlayerTags: tags,
+        bbfPlayerResets: resets,
+        bbfPlayerBurnLeft: burnLeft,
+      };
+    }),
+  bbfUnionStatus: { pawFlagsIn: 0, clawFlagsIn: 0 },
+  setBbfUnionStatus: (pawFlagsIn, clawFlagsIn) =>
+    set((s) =>
+      s.bbfUnionStatus.pawFlagsIn === pawFlagsIn && s.bbfUnionStatus.clawFlagsIn === clawFlagsIn
+        ? s
+        : { bbfUnionStatus: { pawFlagsIn, clawFlagsIn } }
+    ),
+  bbfKillFeed: [],
+  pushBbfKillFeed: (text, color) =>
+    set((s) => ({
+      bbfKillFeed: [
+        { id: killFeedSeq++, text, color, createdAt: performance.now() },
+        ...s.bbfKillFeed,
+      ].slice(0, 4),
+    })),
   bbfAllianceUnion: null,
   setBbfAllianceUnion: (bbfAllianceUnion) => set({ bbfAllianceUnion }),
   bbfWinner: null,
