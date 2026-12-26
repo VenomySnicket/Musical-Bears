@@ -39,12 +39,17 @@ export function BbfLobbyOverlay() {
   const setBbfFormat = useGameStore((s) => s.setBbfFormat);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
   const setBbfRanked = useGameStore((s) => s.setBbfRanked);
+  const bbfUseSingleCube = useGameStore((s) => s.bbfUseSingleCube);
+  const setBbfUseSingleCube = useGameStore((s) => s.setBbfUseSingleCube);
   const bbfTheme = useGameStore((s) => s.bbfTheme);
   const setBbfTheme = useGameStore((s) => s.setBbfTheme);
   const startBbfMatch = useGameStore((s) => s.startBbfMatch);
   const selectedBear = useGameStore((s) => s.selectedBear);
+  const bodyBlocks = useGameStore((s) => s.bodyBlocks);
 
   if (mode !== 'bbf' || bbfMatchPhase !== 'lobby') return null;
+
+  const effectiveSingleCube = bbfRanked || bbfUseSingleCube;
 
   const teamSlots = buildTeamRoleSlots(bbfFormat);
   const roleInfo = BBF_ROLE_MATCHUP_SUMMARY[bbfPlayerRole];
@@ -200,7 +205,7 @@ export function BbfLobbyOverlay() {
                     bbfRanked ? 'bg-sky-500 text-slate-950' : 'bg-white/10 text-slate-300'
                   }`}
                 >
-                  Ranked (Clean Field)
+                  Ranked (1-Cube · Clean)
                 </button>
                 <button
                   disabled={bbfRoleLocked}
@@ -224,6 +229,23 @@ export function BbfLobbyOverlay() {
                     {th}
                   </button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-950/70 px-2.5 py-1.5 text-[10px]">
+                <span className="text-slate-300">
+                  <strong className="text-white">Body:</strong>{' '}
+                  {effectiveSingleCube
+                    ? '1 Bear Cube (Default · Bigger size = bigger target!)'
+                    : `${bodyBlocks.length}-Block Tundra Body (Liability: larger hurtbox & heavier)`}
+                </span>
+                {!bbfRanked && bodyBlocks.length > 1 && (
+                  <button
+                    disabled={bbfRoleLocked}
+                    onClick={() => setBbfUseSingleCube(!bbfUseSingleCube)}
+                    className="rounded bg-white/10 px-2 py-0.5 font-bold text-amber-200 hover:bg-white/20 disabled:opacity-50"
+                  >
+                    {effectiveSingleCube ? `Use ${bodyBlocks.length}-Block (Hard Mode)` : 'Switch to 1 Cube'}
+                  </button>
+                )}
               </div>
             </div>
           </div>

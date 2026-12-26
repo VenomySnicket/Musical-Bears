@@ -185,6 +185,8 @@ interface GameState {
   resetBbf: () => void;
   bbfFormat: BbfFormat;
   setBbfFormat: (f: BbfFormat) => void;
+  bbfUseSingleCube: boolean;
+  setBbfUseSingleCube: (v: boolean) => void;
   bbfPlayerRole: BbfRole;
   setBbfPlayerRole: (r: BbfRole) => void;
   bbfPlayerScaleTier: number;
@@ -406,7 +408,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   bbfRanked: true,
-  setBbfRanked: (bbfRanked) => set({ bbfRanked }),
+  setBbfRanked: (bbfRanked) =>
+    set((s) => ({
+      bbfRanked,
+      bbfUseSingleCube: bbfRanked ? true : s.bbfUseSingleCube,
+    })),
   bbfCameraView: 'wide',
   setBbfCameraView: (bbfCameraView) => set({ bbfCameraView }),
   bbfObstacles: [
@@ -557,6 +563,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   resetBbf: () => get().startBbfMatch(),
   bbfFormat: 'traditional',
   setBbfFormat: (bbfFormat) => set({ bbfFormat, bbfRoleLocked: false }),
+  bbfUseSingleCube: true,
+  setBbfUseSingleCube: (bbfUseSingleCube) => set({ bbfUseSingleCube, bbfRoleLocked: false }),
   bbfPlayerRole: 'flag',
   setBbfPlayerRole: (bbfPlayerRole) => set({ bbfPlayerRole, bbfRoleLocked: false }),
   bbfPlayerScaleTier: BBF_DEFAULT_SCALE_TIER,

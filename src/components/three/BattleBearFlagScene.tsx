@@ -3,7 +3,6 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, RoundedBox, Sparkles, Stars } from '@react-three/drei';
 import * as THREE from 'three';
 import { CATALOG, useGameStore } from '../../lib/store';
-import { getCubivoreGait } from '../../lib/cubivore';
 import { bbfRadarState } from '../../lib/bbfRadar';
 import { useCameraOrbit } from '../../lib/useCameraOrbit';
 import {
@@ -11,7 +10,9 @@ import {
   canRoleJumpInBbf,
   clampScaleTier,
   computeAiSteer,
+  getBodyBlockLiability,
   getRoleBaseSpeed,
+  getScaleAgilityFactor,
   getScaleForTier,
   getTagPoints,
   getTeamSpawnPos,
@@ -197,9 +198,7 @@ export function BattleBearFlagScene() {
   const selectedBear = useGameStore((s) => s.selectedBear);
   const palette = useGameStore((s) => s.palette);
   const cubeMaterial = useGameStore((s) => s.cubeMaterial);
-  const cubeScale = useGameStore((s) => s.cubeScale);
   const bodyBlocks = useGameStore((s) => s.bodyBlocks);
-  const gait = useMemo(() => getCubivoreGait(bodyBlocks), [bodyBlocks]);
 
   const bbfMatchPhase = useGameStore((s) => s.bbfMatchPhase);
   const setBbfMatchPhase = useGameStore((s) => s.setBbfMatchPhase);
@@ -209,6 +208,7 @@ export function BattleBearFlagScene() {
   const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
   const bbfFormat = useGameStore((s) => s.bbfFormat);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
+  const bbfUseSingleCube = useGameStore((s) => s.bbfUseSingleCube);
   const bbfObstacles = useGameStore((s) => s.bbfObstacles);
   const bbfCameraView = useGameStore((s) => s.bbfCameraView);
   const bbfTheme = useGameStore((s) => s.bbfTheme);
@@ -221,6 +221,10 @@ export function BattleBearFlagScene() {
   const setToast = useGameStore((s) => s.setToast);
   const addSplatter = useGameStore((s) => s.addSplatter);
 
+  const effectiveSingleCube = bbfRanked || bbfUseSingleCube;
+  const activePlayerBlocks = effectiveSingleCube ? undefined : bodyBlocks;
+  const playerBlockCount = effectiveSingleCube ? 1 : bodyBlocks.length;
+  const playerLiability = useMemo(() => getBodyBlockLiability(playerBlockCount), [playerBlockCount]);
   const playerTeamCfg = BBF_TEAMS[bbfPlayerTeam];
 
   const themeColors = useMemo(() => {
@@ -460,7 +464,7 @@ export function BattleBearFlagScene() {
     if (jumpWaveRef.current && jumpWaveProgress.current < 1) {
       jumpWaveProgress.current = Math.min(1, jumpWaveProgress.current + dt * 2.5);
       const u = jumpWaveProgress.current;
-      const sc = 1.6 + u * 4.2 * gait.reachMult;
+      const sc = 1.6 + u * 4.2;
       jumpWaveRef.current.scale.set(sc, sc, 1);
       const mat = jumpWaveRef.current.material as THREE.MeshBasicMaterial;
       mat.opacity = (1 - u) * 0.65;
@@ -519,9 +523,12 @@ export function BattleBearFlagScene() {
         if (a.tagCooldown > 0) a.tagCooldown = Math.max(0, a.tagCooldown - dt);
       }
 
-      // === 1) PLAYER PHYSICS & CONTROLS ===
+      // === 1) PLAYER PHYSICS & CONTROLS (Single Cube default; bigger size/blocks = heavier liability!) ===
       const playerMoveSpeed =
-        getRoleBaseSpeed(player.role) * gait.speedMult * (isDash ? gait.dashMult : 1.0);
+        getRoleBaseSpeed(player.role) *
+        getScaleAgilityFactor(player.scaleTier) *
+        playerLiability.speedMult *
+        (isDash ? 1.44 : 1.0);
 
       camera.getWorldDirection(scratch.fwd);
       scratch.fwd.y = 0;
@@ -560,29 +567,21 @@ export function BattleBearFlagScene() {
 
       if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
 
-      // STRICT RULE: Only Flag Bears can jump in Battle Bear Flag!
+      // STRICT RULE: Only Flag Bears can jump in Battle Bear Flag (single crisp regulation jump)!
       if (playerCanJump && player.burnTimer <= 0) {
         const wantsJump = jumpQueued.current > 0 || (k['Space'] && pGrounded);
-        if (wantsJump) {
-          if (coyoteTimer.current > 0) {
-            player.vy = 15.8 * gait.jumpMult;
-            coyoteTimer.current = 0;
-            jumpQueued.current = 0;
-            triggerJumpWave(nextPX, pGroundY, nextPZ);
-            audioEngine.playNote('E5', '16n');
-          } else if (gait.canDoubleJump && airJumpsUsed.current < 1 && jumpQueued.current > 0) {
-            player.vy = 14.2 * gait.jumpMult;
-            airJumpsUsed.current += 1;
-            jumpQueued.current = 0;
-            triggerJumpWave(nextPX, player.y, nextPZ);
-            audioEngine.playNote('A5', '16n');
-          }
+        if (wantsJump && coyoteTimer.current > 0) {
+          player.vy = 15.8 * getScaleAgilityFactor(player.scaleTier) * playerLiability.speedMult;
+          coyoteTimer.current = 0;
+          jumpQueued.current = 0;
+          triggerJumpWave(nextPX, pGroundY, nextPZ);
+          audioEngine.playNote('E5', '16n');
         }
       } else {
         jumpQueued.current = 0;
       }
 
-      // Custom mode bounce pads (Flag Bears launch high; other roles bounce softly or only Flag)
+      // Custom mode bounce pads (Flag Bears only)
       if (bounceCd.current > 0) bounceCd.current -= dt;
       if (!bbfRanked && playerCanJump && bounceCd.current <= 0) {
         for (let i = 0; i < bbfObstacles.length; i++) {
@@ -624,7 +623,7 @@ export function BattleBearFlagScene() {
       splatterTimer.current -= dt;
       if (pPlanarSpeed > 4.5 && splatterTimer.current <= 0 && player.airHeight <= 0.15) {
         splatterTimer.current = 0.3;
-        addSplatter(player.x, player.z, playerTeamCfg.color, 0.9 * playerScale * cubeScale);
+        addSplatter(player.x, player.z, playerTeamCfg.color, 0.9 * playerScale);
       }
 
       // === 2) AUTONOMOUS CPU AI SIMULATION (All Teammates + Opponents) ===
@@ -634,7 +633,10 @@ export function BattleBearFlagScene() {
         if (!entry) continue;
 
         const steer = computeAiSteer(bot, actors, HALF, bbfObstacles, bbfRanked, t, scratch.aiSteer);
-        const speed = getRoleBaseSpeed(bot.role) * (steer.wantsDash ? 1.24 : 1.0);
+        const speed =
+          getRoleBaseSpeed(bot.role) *
+          getScaleAgilityFactor(bot.scaleTier) *
+          (steer.wantsDash ? 1.24 : 1.0);
 
         if (bot.burnTimer <= 0 && (steer.moveX !== 0 || steer.moveZ !== 0)) {
           bot.vx = THREE.MathUtils.lerp(bot.vx, steer.moveX * speed, 0.16);
@@ -653,7 +655,7 @@ export function BattleBearFlagScene() {
 
         // STRICT RULE: Only Flag Bear AI can jump!
         if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0) {
-          bot.vy = 14.8;
+          bot.vy = 14.8 * getScaleAgilityFactor(bot.scaleTier);
         }
         bot.vy -= 30 * dt;
         bot.y += bot.vy * dt;
@@ -730,6 +732,7 @@ export function BattleBearFlagScene() {
         const a = actors[i];
         if (a.burnTimer > 0) continue;
         const scaleA = getScaleForTier(a.scaleTier);
+        const hurtboxA = a.isPlayer ? playerLiability.hurtboxBonus : 0;
 
         for (let j = i + 1; j < actors.length; j++) {
           const b = actors[j];
@@ -738,9 +741,11 @@ export function BattleBearFlagScene() {
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const scaleB = getScaleForTier(b.scaleTier);
-          const contactR = 2.15 * (scaleA + scaleB) + (a.isPlayer || b.isPlayer ? (gait.reachMult - 1) * 1.15 : 0);
+          const hurtboxB = b.isPlayer ? playerLiability.hurtboxBonus : 0;
+          const baseContactR = 2.15 * (scaleA + scaleB);
+          const maxCheckR = baseContactR + Math.max(hurtboxA, hurtboxB);
           const distSq = dx * dx + dz * dz;
-          if (distSq > contactR * contactR) continue;
+          if (distSq > maxCheckR * maxCheckR) continue;
 
           // Flag Bears leaping cleanly high over ground taggers dodge the tag!
           const vertGap = Math.abs(a.y - b.y);
@@ -748,40 +753,52 @@ export function BattleBearFlagScene() {
 
           if (a.tagCooldown <= 0 && b.tagCooldown <= 0) {
             const outcome = resolveBbfInteraction(a, b);
-            if (outcome === 'mutual_ko') {
-              const mx = (a.x + b.x) * 0.5;
-              const mz = (a.z + b.z) * 0.5;
-              respawnActor(a, false);
-              respawnActor(b, false);
-              addSplatter(mx, mz, '#ef4444', 4.2);
-              pushBbfKillFeed(`HEAD-ON FIRE KO: ${a.label} & ${b.label} both reset!`, '#ef4444');
-              if (a.isPlayer || b.isPlayer) {
-                audioEngine.playNote('C3', '8n');
-                setToast(
-                  `HEAD-ON FIRE CLASH! Both took each other out · Tier ${(a.isPlayer ? a.scaleTier : b.scaleTier) + 1}/17`
-                );
+            // Asymmetric bigger-body liability: extra blocks expand ONLY the defender's vulnerable hurtbox!
+            const effectiveR =
+              outcome === 'a_wins'
+                ? baseContactR + hurtboxB
+                : outcome === 'b_wins'
+                ? baseContactR + hurtboxA
+                : baseContactR + hurtboxA + hurtboxB;
+
+            if (distSq <= effectiveR * effectiveR) {
+              if (outcome === 'mutual_ko') {
+                const mx = (a.x + b.x) * 0.5;
+                const mz = (a.z + b.z) * 0.5;
+                respawnActor(a, false);
+                respawnActor(b, false);
+                addSplatter(mx, mz, '#ef4444', 4.2);
+                pushBbfKillFeed(`HEAD-ON FIRE KO: ${a.label} & ${b.label} both reset!`, '#ef4444');
+                if (a.isPlayer || b.isPlayer) {
+                  audioEngine.playNote('C3', '8n');
+                  setToast(
+                    `HEAD-ON FIRE CLASH! Both took each other out · Tier ${(a.isPlayer ? a.scaleTier : b.scaleTier) + 1}/17`
+                  );
+                }
+                continue;
+              } else if (outcome === 'a_wins') {
+                const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
+                awardTag(a, b, flank);
+                continue;
+              } else if (outcome === 'b_wins') {
+                const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
+                awardTag(b, a, flank);
+                continue;
               }
-              continue;
-            } else if (outcome === 'a_wins') {
-              const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
-              awardTag(a, b, flank);
-              continue;
-            } else if (outcome === 'b_wins') {
-              const flank = a.role === 'fire' && b.role === 'fire' ? 'flanked' : undefined;
-              awardTag(b, a, flank);
-              continue;
             }
           }
 
-          // Non-tagging bears physically push apart so blocks feel solid
-          const dist = Math.sqrt(distSq) || 0.01;
-          const overlap = (contactR - dist) * 0.42;
-          const nx = dx / dist;
-          const nz = dz / dist;
-          a.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.x - nx * overlap));
-          a.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.z - nz * overlap));
-          b.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.x + nx * overlap));
-          b.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.z + nz * overlap));
+          // Non-tagging bears physically push apart within base physical contact radius
+          if (distSq <= baseContactR * baseContactR) {
+            const dist = Math.sqrt(distSq) || 0.01;
+            const overlap = (baseContactR - dist) * 0.42;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            a.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.x - nx * overlap));
+            a.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, a.z - nz * overlap));
+            b.x = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.x + nx * overlap));
+            b.z = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, b.z + nz * overlap));
+          }
         }
       }
 
@@ -1196,7 +1213,7 @@ export function BattleBearFlagScene() {
         </group>
       ))}
 
-      {/* Player Freeform 1–9 Block Articulated Cubivore Bear Creature */}
+      {/* Player Bear Cube (Regulation 1 Bear Cube by default; multi-block optional liability in Custom) */}
       <group
         ref={playerGroup}
         position={[initialPlayerSpawn.x, getHillHeight(initialPlayerSpawn.x, initialPlayerSpawn.z), initialPlayerSpawn.z]}
@@ -1205,7 +1222,7 @@ export function BattleBearFlagScene() {
           imageUrl={selectedBear.imageUrl}
           palette={palette}
           materialMode={cubeMaterial}
-          scale={cubeScale}
+          scale={1}
           isAnimated={selectedBear.isAnimated}
           isLegacy={selectedBear.isLegacy}
           teamColor={playerTeamCfg.color}
@@ -1213,7 +1230,7 @@ export function BattleBearFlagScene() {
           isFlagBear={bbfPlayerRole === 'flag'}
           isPlayer
           castShadow
-          bodyBlocks={bodyBlocks}
+          bodyBlocks={activePlayerBlocks}
           airHeightRef={playerAirHeightRef}
           isDashingRef={isDashingRef}
           dynamicScaleRef={playerScaleRef}

@@ -39,6 +39,24 @@ export function getScaleForTier(tier: number): number {
   return BBF_SCALE_TABLE[clampScaleTier(tier)];
 }
 
+/** Bigger bears in BBF are slightly heavier (bigger target & liability), while shrunk bears are slightly nimbler. */
+export function getScaleAgilityFactor(tier: number): number {
+  const t = clampScaleTier(tier) / BBF_MAX_SCALE_TIER; // 0..1
+  return 1.06 - t * 0.14; // 1.06x at Tier 1 -> 0.99x at Tier 9 -> 0.92x at Tier 17
+}
+
+/** Multi-block bodies brought into Custom BBF are a pure liability: larger vulnerable hurtbox & heavier speed. */
+export function getBodyBlockLiability(blockCount: number): {
+  hurtboxBonus: number;
+  speedMult: number;
+} {
+  const extra = Math.max(0, blockCount - 1);
+  return {
+    hurtboxBonus: extra * 0.45,
+    speedMult: 1 / (1 + extra * 0.035),
+  };
+}
+
 /** Only Flag Bears are permitted to jump in Battle Bear Flag. */
 export function canRoleJumpInBbf(role: BbfRole): boolean {
   return role === 'flag';

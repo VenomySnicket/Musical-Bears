@@ -177,6 +177,7 @@ export default function App() {
   const bbfMatchPhase = useGameStore((s) => s.bbfMatchPhase);
   const returnToBbfLobby = useGameStore((s) => s.returnToBbfLobby);
   const bbfFormat = useGameStore((s) => s.bbfFormat);
+  const bbfUseSingleCube = useGameStore((s) => s.bbfUseSingleCube);
   const bbfPlayerTeam = useGameStore((s) => s.bbfPlayerTeam);
   const bbfPlayerRole = useGameStore((s) => s.bbfPlayerRole);
   const bbfPlayerScaleTier = useGameStore((s) => s.bbfPlayerScaleTier);
@@ -276,7 +277,9 @@ export default function App() {
             className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/30"
           />
           <div className="hidden sm:block">
-            <div className="font-display text-xs font-bold leading-tight text-white">{gait.name}</div>
+            <div className="font-display text-xs font-bold leading-tight text-white">
+              {mode === 'bbf' && (bbfRanked || bbfUseSingleCube) ? '1-Bear Cube (BBF)' : gait.name}
+            </div>
             <div className="max-w-[175px] truncate text-[10px] text-sky-300">{selectedBear.name}</div>
           </div>
           <div className="mx-1 h-6 w-px bg-white/15" />
@@ -528,7 +531,7 @@ export default function App() {
           {mode === 'tundra'
             ? `WASD Move · Q/R Rotate · Hold Y+Drag Cam · Space Jump${gait.canDoubleJump ? ' ×2' : ''} · Shift Dash`
             : `WASD Move · Q/R Rotate · Hold Y+Drag Cam · ${
-                playerCanJumpInBbf ? `Space Jump${gait.canDoubleJump ? ' ×2' : ''}` : 'Jump: Flag Only'
+                playerCanJumpInBbf ? 'Space Jump' : 'Jump: Flag Only'
               } · Shift Dash`}
         </div>
       </div>
