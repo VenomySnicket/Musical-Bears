@@ -747,56 +747,56 @@ export function PuzzleTundraScene() {
     return out;
   }, [zones]);
 
-  // Dynamic bounded Shirley roster (3 Regular Elemental Shirleys + 1 Legacy Shirley w/ wallet address metadata)
+  // Dynamic bounded Shirley roster from all 166 Shirleys: 3 random Regular Shirleys + 1 real Legacy Shirley (wallet address in filename)
   const shirleys = useMemo<ShirleySpawn[]>(() => {
-    const list = CATALOG.shirleys;
-    const baseIdx = (adventureBearNum - 1) % list.length;
-    const pick = (off: number) => list[(baseIdx + off) % list.length];
-    const s0 = pick(0);
-    const s1 = pick(1);
-    const s2 = pick(2);
-    const sLegacy = pick(3);
+    const regularPool = CATALOG.shirleys.filter((s) => !isLegacyShirleyItem(s));
+    const legacyPool = CATALOG.shirleys.filter((s) => isLegacyShirleyItem(s));
 
-    // Deterministic varied spawns across the sprawling tundra without overloading the game
-    const legMetadataName = `${sLegacy.name} [0x2eac41c09f74a8830d6d54c89012f1a09872a50c]`;
-    return [
-      {
-        id: `sh-reg-0-${adventureBearNum}`,
-        name: s0.name,
-        imageUrl: s0.imageUrl,
-        originalImageUrl: s0.originalImageUrl,
-        isLegacy: isLegacyShirleyItem(s0),
-        startX: -14,
-        startZ: -6,
-      },
-      {
-        id: `sh-reg-1-${adventureBearNum}`,
-        name: s1.name,
-        imageUrl: s1.imageUrl,
-        originalImageUrl: s1.originalImageUrl,
-        isLegacy: isLegacyShirleyItem(s1),
-        startX: 16,
-        startZ: -24,
-      },
-      {
-        id: `sh-reg-2-${adventureBearNum}`,
-        name: s2.name,
-        imageUrl: s2.imageUrl,
-        originalImageUrl: s2.originalImageUrl,
-        isLegacy: isLegacyShirleyItem(s2),
-        startX: -18,
-        startZ: -46,
-      },
-      {
-        id: `sh-legacy-${adventureBearNum}`,
-        name: sLegacy.name,
-        imageUrl: sLegacy.imageUrl,
-        originalImageUrl: `${sLegacy.originalImageUrl || sLegacy.imageUrl}#0x2eac41c09f74a8830d6d54c89012f1a09872a50c`,
-        isLegacy: isLegacyShirleyItem({ name: legMetadataName, imageUrl: sLegacy.imageUrl }),
-        startX: 28,
-        startZ: -44,
-      },
+    const pickDistinct = (pool: typeof CATALOG.shirleys, count: number) => {
+      const copy = [...pool];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, Math.min(count, copy.length));
+    };
+
+    const chosenRegular = pickDistinct(regularPool, 3);
+    const chosenLegacy = pickDistinct(legacyPool, 1);
+
+    const regSpawns: Array<[number, number]> = [
+      [-16 + (Math.random() - 0.5) * 10, -8 + (Math.random() - 0.5) * 10],
+      [18 + (Math.random() - 0.5) * 10, -26 + (Math.random() - 0.5) * 10],
+      [-20 + (Math.random() - 0.5) * 12, -48 + (Math.random() - 0.5) * 10],
     ];
+    const legSpawn: [number, number] = [
+      28 + (Math.random() - 0.5) * 10,
+      -42 + (Math.random() - 0.5) * 12,
+    ];
+
+    const out: ShirleySpawn[] = chosenRegular.map((s, idx) => ({
+      id: `sh-reg-${s.num}-${adventureBearNum}-${idx}`,
+      name: s.name,
+      imageUrl: s.imageUrl,
+      originalImageUrl: s.originalImageUrl,
+      isLegacy: false,
+      startX: regSpawns[idx][0],
+      startZ: regSpawns[idx][1],
+    }));
+
+    if (chosenLegacy[0]) {
+      const leg = chosenLegacy[0];
+      out.push({
+        id: `sh-legacy-${leg.num}-${adventureBearNum}`,
+        name: leg.name,
+        imageUrl: leg.imageUrl,
+        originalImageUrl: leg.originalImageUrl,
+        isLegacy: true,
+        startX: legSpawn[0],
+        startZ: legSpawn[1],
+      });
+    }
+    return out;
   }, [adventureBearNum]);
 
   const [collectedLmoIds, setCollectedLmoIds] = useState<string[]>([]);

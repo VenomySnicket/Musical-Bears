@@ -188,7 +188,7 @@ export function saveSiweSession(session: SiweSession | null): void {
   }
 }
 
-/** Helper to detect Legacy Shirleys when a 0x Ethereum wallet address appears in their filename/metadata. */
+/** Helper to detect Legacy Shirleys when a 0x Ethereum address or .eth wallet address appears in their filename/metadata. */
 export function isLegacyShirleyItem(item: {
   imageUrl?: string;
   originalImageUrl?: string;
@@ -197,5 +197,5 @@ export function isLegacyShirleyItem(item: {
 }): boolean {
   if (item.isLegacy) return true;
   const hay = `${item.imageUrl || ''} ${item.originalImageUrl || ''} ${item.name || ''}`;
-  return /0x[a-fA-F0-9]{40}/.test(hay);
+  return /0x[a-fA-F0-9]{40}/.test(hay) || /(?:^|[\s[\-_])([a-zA-Z0-9-]+\.eth)(?:[\s\]\-_.]|$)/i.test(hay);
 }

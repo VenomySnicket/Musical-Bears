@@ -248,7 +248,7 @@ const SidelineShirleyCoaches = memo(function SidelineShirleyCoaches({ format }: 
       const baseZ = team.cornerZ > 0 ? 46 : -46;
       for (let c = 0; c < coachesPerTeam; c++) {
         const offsetZ = (c - (coachesPerTeam - 1) / 2) * 8.5;
-        const sh = shPool[idx % shPool.length];
+        const sh = shPool[(idx * 7) % shPool.length];
         out.push({
           key: `coach-${team.letter}-${c}`,
           x: sideX,
