@@ -7,6 +7,7 @@ import { getCubivoreGait } from '../../lib/cubivore';
 import { audioEngine } from '../../lib/audio';
 import { useCameraOrbit } from '../../lib/useCameraOrbit';
 import { getAdventureStageInfo } from '../../lib/musicalAdventure';
+import { BOSS_ARCHETYPE_META } from '../../lib/aiLevelGenerator';
 import { sampleShirleyVisualProfile, type ShirleyVisualProfile } from '../../lib/palette';
 import { isLegacyShirleyItem } from '../../lib/web3Siwe';
 import { BearCharacter } from './BearCharacter';
@@ -15,7 +16,7 @@ import { createPaintedSnowSet } from './ProceduralTextures';
 
 /** Exact Shirley speed ratios relative to main-player base movement speed. */
 export const SHIRLEY_REGULAR_SPEED_RATIO = 1 / 75;
-export const SHIRLEY_LEGACY_SPEED_RATIO = 0.88;
+export const SHIRLEY_LEGACY_SPEED_RATIO = 0.44; // Reduced by half (44% of main-player movement speed)
 export const TUNDRA_PLAYABLE_LIMIT = 114;
 
 /** Deterministic sprawling painterly tundra heightmap (340x340 world). */
@@ -39,6 +40,7 @@ const BOSS_PALETTE = { primary: '#64748b', secondary: '#e2e8f0', accent: '#f59e0
 const BOSS_HOP = { period: 3.2, phase: 0.8, height: 2.3, duration: 0.7 };
 
 const BOSS_ARENA_CENTER = { x: 0, z: -84 };
+const BOSS_ZONE_RADIUS = 22;
 const PORTAL_Z = -104;
 const ECHO_PILLAR_Z = -68;
 
@@ -556,6 +558,8 @@ export function PuzzleTundraScene() {
   const zones = useGameStore((s) => s.zones);
   const activeZoneId = useGameStore((s) => s.activeZoneId);
   const setActiveZoneId = useGameStore((s) => s.setActiveZoneId);
+  const setPlayerInBossZone = useGameStore((s) => s.setPlayerInBossZone);
+  const activeAiLevel = useGameStore((s) => s.activeAiLevel);
   const collectShard = useGameStore((s) => s.collectShard);
   const collectLmoPickup = useGameStore((s) => s.collectLmoPickup);
   const bonkShirley = useGameStore((s) => s.bonkShirley);
@@ -574,25 +578,35 @@ export function PuzzleTundraScene() {
     [adventureBearNum, inBetweenRealm, adminConfig]
   );
 
+  const effectiveBossKind = activeAiLevel?.bossArchetype ?? stage.bossKind;
+  const bossBpm = activeAiLevel?.bossBpm ?? (96 + ((adventureBearNum * 7) % 34));
+  const rhythmRingRef = useRef<THREE.Mesh>(null);
+  const rhythmOnBeatRef = useRef(false);
+
+  // Safe zones where Legacy Shirleys ignore & cannot enter: ALL Musical Zones + the Boss Zone!
   const zonesRef = useRef<Array<{ x: number; z: number; r: number }>>([]);
   useEffect(() => {
-    zonesRef.current = zones.map((z) => ({ x: z.position[0], z: z.position[2], r: z.radius }));
+    zonesRef.current = [
+      ...zones.map((z) => ({ x: z.position[0], z: z.position[2], r: z.radius })),
+      { x: BOSS_ARENA_CENTER.x, z: BOSS_ARENA_CENTER.z, r: BOSS_ZONE_RADIUS },
+    ];
   }, [zones]);
 
-  // Progressive Musical / Fashion Boss Puzzle state
-  const bossSeqLen = Math.min(6, 2 + stage.difficultyTier);
+  // Progressive unique Boss Puzzle state (5 distinct archetypes across bosses!)
+  const bossSeqLen = activeAiLevel?.bossSteps ?? Math.min(6, 2 + stage.difficultyTier);
   const [bossPuzzleSeq, setBossPuzzleSeq] = useState<number[]>([0, 2, 1]);
   const [bossPuzzleStep, setBossPuzzleStep] = useState(0);
   const bossPadCd = useRef(0);
 
   useEffect(() => {
     const seq: number[] = [];
+    const seedOffset = activeAiLevel?.seed ? activeAiLevel.seed % 17 : adventureBearNum * 3;
     for (let i = 0; i < bossSeqLen; i++) {
-      seq.push((adventureBearNum * 3 + bossHp * 2 + i * 5) % 4);
+      seq.push((seedOffset + bossHp * 2 + i * 5) % 4);
     }
     setBossPuzzleSeq(seq);
     setBossPuzzleStep(0);
-  }, [adventureBearNum, inBetweenRealm, bossHp, bossSeqLen]);
+  }, [adventureBearNum, inBetweenRealm, bossHp, bossSeqLen, activeAiLevel?.seed]);
 
   const activeBossTargetPad = bossPuzzleSeq[bossPuzzleStep] ?? 0;
 
@@ -889,21 +903,24 @@ export function PuzzleTundraScene() {
   };
 
   const bossCueTex = useMemo(() => {
-    if (stage.bossKind === 'fashion') {
+    const meta = BOSS_ARCHETYPE_META[effectiveBossKind];
+    const stepText = `${bossPuzzleStep + 1}/${bossPuzzleSeq.length}`;
+    if (effectiveBossKind === 'fashion') {
       const sw = FASHION_SWATCH_PADS[activeBossTargetPad];
-      return getBossCueTexture(
-        `RUNWAY BOSS · STEP ${bossPuzzleStep + 1}/${bossPuzzleSeq.length}`,
-        `MATCH: ${sw.title}`,
-        sw.color
-      );
+      return getBossCueTexture(`FASHION COUTURE · ${stepText}`, `MATCH: ${sw.title}`, sw.color);
+    }
+    if (effectiveBossKind === 'rhythm') {
+      return getBossCueTexture(`TEMPO PULSE (${bossBpm} BPM) · ${stepText}`, 'STEP LIT PAD ON GOLD BEAT!', '#facc15');
+    }
+    if (effectiveBossKind === 'mosaic') {
+      return getBossCueTexture(`SYMMETRY WEAVE · ${stepText}`, 'FIND THE CONTRAST PRISM TILE!', '#34d399');
+    }
+    if (effectiveBossKind === 'echo_dance') {
+      return getBossCueTexture(`SPOTLIGHT CHOREO · ${stepText}`, 'JUMP INSIDE THE SPOTLIGHT BEAM!', '#fb923c');
     }
     const pad = MUSICAL_BOSS_PADS[activeBossTargetPad];
-    return getBossCueTexture(
-      `MUSICAL BOSS · NOTE ${bossPuzzleStep + 1}/${bossPuzzleSeq.length}`,
-      `HIT PAD: ${pad.label} (${bossBear.name})`,
-      pad.color
-    );
-  }, [stage.bossKind, activeBossTargetPad, bossPuzzleStep, bossPuzzleSeq.length, bossBear.name]);
+    return getBossCueTexture(`${meta.badge} BOSS · ${stepText}`, `HIT PAD: ${pad.label} (${bossBear.name})`, pad.color);
+  }, [effectiveBossKind, bossBpm, activeBossTargetPad, bossPuzzleStep, bossPuzzleSeq.length, bossBear.name]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -1019,7 +1036,7 @@ export function PuzzleTundraScene() {
     camera.position.lerp(scratch.desiredCam, 0.14);
     camera.lookAt(playerPos.current.x, lookY, playerPos.current.z);
 
-    // Musical Zones (grants Stealth Invisibility from Legacy Shirleys!)
+    // Musical Zones + Boss Zone Stealth (Legacy Shirleys ignore player in BOTH Musical Zones & the Boss Zone!)
     let foundZoneId: string | null = null;
     for (const z of zones) {
       const d = Math.hypot(playerPos.current.x - z.position[0], playerPos.current.z - z.position[2]);
@@ -1029,7 +1046,14 @@ export function PuzzleTundraScene() {
         break;
       }
     }
-    playerInZoneRef.current = foundZoneId !== null;
+    const distBossArena = Math.hypot(
+      playerPos.current.x - BOSS_ARENA_CENTER.x,
+      playerPos.current.z - BOSS_ARENA_CENTER.z
+    );
+    const inBossZone = distBossArena < BOSS_ZONE_RADIUS;
+    playerInZoneRef.current = foundZoneId !== null || inBossZone;
+    setPlayerInBossZone(inBossZone);
+
     if (foundZoneId !== activeZoneId) {
       setActiveZoneId(foundZoneId);
       if (!foundZoneId) audioEngine.stopAll();
@@ -1085,17 +1109,26 @@ export function PuzzleTundraScene() {
     }
 
     // Boss Arena auto-triggers Holographic YouTube Pop-Up on repeat!
-    const distBossArena = Math.hypot(
-      playerPos.current.x - BOSS_ARENA_CENTER.x,
-      playerPos.current.z - BOSS_ARENA_CENTER.z
-    );
-    if (distBossArena < 22 && !bossDefeated && !bossArenaTriggeredRef.current) {
+    if (inBossZone && !bossDefeated && !bossArenaTriggeredRef.current) {
       bossArenaTriggeredRef.current = true;
       setHologramLoop(true);
       setHologramOpen(true);
     }
 
-    // Boss Bear Animation & Musical / Fashion Design Puzzle Pads
+    // Rhythm Pulse Ring animation for Tempo Pulse Boss
+    const beatsPerSec = bossBpm / 60;
+    const beatPhase = (t * beatsPerSec * 0.5) % 1;
+    const onBeat = beatPhase >= 0.72 || beatPhase <= 0.16;
+    rhythmOnBeatRef.current = onBeat;
+    if (rhythmRingRef.current) {
+      const rScale = 0.25 + beatPhase * 0.92;
+      rhythmRingRef.current.scale.set(rScale, rScale, 1);
+      const rMat = rhythmRingRef.current.material as THREE.MeshBasicMaterial;
+      rMat.color.set(onBeat ? '#facc15' : '#38bdf8');
+      rMat.opacity = onBeat ? 0.92 : 0.42;
+    }
+
+    // Boss Bear Animation & 5 Distinct Boss Puzzle Mechanics
     if (bossPadCd.current > 0) bossPadCd.current -= dt;
     if (bossGroupRef.current && !bossDefeated) {
       const bx = BOSS_ARENA_CENTER.x + Math.sin(t * 0.75) * 4.2;
@@ -1104,14 +1137,24 @@ export function PuzzleTundraScene() {
       bossGroupRef.current.position.set(bx, by, bz);
 
       if (bossPadCd.current <= 0) {
-        const pads = stage.bossKind === 'fashion' ? FASHION_SWATCH_PADS : MUSICAL_BOSS_PADS;
+        const pads = effectiveBossKind === 'fashion' ? FASHION_SWATCH_PADS : MUSICAL_BOSS_PADS;
         for (const pad of pads) {
           const px = BOSS_ARENA_CENTER.x + pad.dx;
           const pz = BOSS_ARENA_CENTER.z + pad.dz;
           const d = Math.hypot(playerPos.current.x - px, playerPos.current.z - pz);
-          if (d < 2.5 * gait.reachMult) {
-            bossPadCd.current = 0.9;
+          if (d < 2.55 * gait.reachMult) {
+            // Spotlight Choreo requires jumping inside the spotlight!
+            if (effectiveBossKind === 'echo_dance' && pad.idx === activeBossTargetPad && airHeightRef.current < 0.35) {
+              continue;
+            }
+            bossPadCd.current = 0.85;
+
             if (pad.idx === activeBossTargetPad) {
+              if (effectiveBossKind === 'rhythm' && !rhythmOnBeatRef.current) {
+                audioEngine.playShirleyBonk();
+                setToast('OFF-BEAT! Step when the pulsing ring flashes GOLD!');
+                break;
+              }
               audioEngine.playNote(MUSICAL_BOSS_PADS[pad.idx].note, '4n');
               addSplatter(px, pz, pad.color, 2.8);
               const nextStep = bossPuzzleStep + 1;
@@ -1122,20 +1165,26 @@ export function PuzzleTundraScene() {
                 addSplatter(bx, bz, '#facc15', 4.0);
               } else {
                 setBossPuzzleStep(nextStep);
-                setToast(
-                  stage.bossKind === 'fashion'
-                    ? `Runway Match ${nextStep}/${bossPuzzleSeq.length}!`
-                    : `Harmonic Note ${nextStep}/${bossPuzzleSeq.length}!`
-                );
+                const okMsg: Record<typeof effectiveBossKind, string> = {
+                  musical: `Harmonic Note ${nextStep}/${bossPuzzleSeq.length}!`,
+                  fashion: `Runway Match ${nextStep}/${bossPuzzleSeq.length}!`,
+                  rhythm: `ON-BEAT DROP ${nextStep}/${bossPuzzleSeq.length}!`,
+                  mosaic: `Contrast Prism ${nextStep}/${bossPuzzleSeq.length}!`,
+                  echo_dance: `Spotlight Leap ${nextStep}/${bossPuzzleSeq.length}!`,
+                };
+                setToast(okMsg[effectiveBossKind]);
               }
             } else {
               setBossPuzzleStep(0);
               audioEngine.playShirleyBonk();
-              setToast(
-                stage.bossKind === 'fashion'
-                  ? 'Fashion Clash! Check the target swatch above the Boss.'
-                  : 'Off-key! Follow the glowing harmonic pad.'
-              );
+              const missMsg: Record<typeof effectiveBossKind, string> = {
+                musical: 'Off-key! Follow the glowing harmonic pad.',
+                fashion: 'Fashion Clash! Match the target swatch above the Boss.',
+                rhythm: 'Wrong pad! Watch the glowing Beat Drop pad.',
+                mosaic: 'Matching tile! Step on the ONE contrasting prism color.',
+                echo_dance: 'Missed the spotlight! Chase the glowing stage beam & jump!',
+              };
+              setToast(missMsg[effectiveBossKind]);
             }
             break;
           }
@@ -1438,7 +1487,7 @@ export function PuzzleTundraScene() {
           );
         })}
 
-      {/* Northern Musical / Fashion Design Boss Arena (every 10th Bear & In-Between Realm, plus always playable!) */}
+      {/* Northern Boss Arena (5 Unique Boss Puzzle Archetypes + Legacy Shirley Stealth Sanctuary) */}
       {!bossDefeated && (
         <group>
           {/* Boss Arena Floor Ring */}
@@ -1448,38 +1497,74 @@ export function PuzzleTundraScene() {
           >
             <ringGeometry args={[11.2, 12.1, 48]} />
             <meshBasicMaterial
-              color={stage.bossKind === 'fashion' ? '#e879f9' : '#facc15'}
+              color={BOSS_ARCHETYPE_META[effectiveBossKind].color}
               transparent
-              opacity={0.72}
+              opacity={0.76}
               side={THREE.DoubleSide}
             />
           </mesh>
 
-          {/* 4 Interactive Boss Puzzle Pads (Musical Pitch Pads OR Fashion Runway Swatch Pads) */}
-          {(stage.bossKind === 'fashion' ? FASHION_SWATCH_PADS : MUSICAL_BOSS_PADS).map((pad) => {
+          {/* Expanding Tempo Pulse Beat Ring for Rhythm Boss */}
+          {effectiveBossKind === 'rhythm' && (
+            <mesh
+              ref={rhythmRingRef}
+              position={[BOSS_ARENA_CENTER.x, getTundraHeight(BOSS_ARENA_CENTER.x, BOSS_ARENA_CENTER.z) + 0.2, BOSS_ARENA_CENTER.z]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <ringGeometry args={[10.2, 11.4, 48]} />
+              <meshBasicMaterial color="#facc15" transparent opacity={0.75} side={THREE.DoubleSide} />
+            </mesh>
+          )}
+
+          {/* 4 Interactive Boss Puzzle Pads tailored per Archetype */}
+          {(effectiveBossKind === 'fashion' ? FASHION_SWATCH_PADS : MUSICAL_BOSS_PADS).map((pad) => {
             const px = BOSS_ARENA_CENTER.x + pad.dx;
             const pz = BOSS_ARENA_CENTER.z + pad.dz;
             const py = getTundraHeight(px, pz);
             const isTarget = pad.idx === activeBossTargetPad;
+            // For Mosaic Symmetry Weave: 3 tiles share one base color, only the target tile has the loud contrasting accent color!
+            const padColor =
+              effectiveBossKind === 'mosaic'
+                ? isTarget
+                  ? '#facc15'
+                  : '#6366f1'
+                : effectiveBossKind === 'echo_dance'
+                ? isTarget
+                  ? '#fb923c'
+                  : '#334155'
+                : pad.color;
+            const showBeacon =
+              effectiveBossKind === 'mosaic'
+                ? false
+                : isTarget;
             return (
               <group key={pad.idx} position={[px, py, pz]}>
                 <mesh position={[0, 0.25, 0]}>
-                  <cylinderGeometry args={[2.0, 2.25, 0.5, 16]} />
+                  <cylinderGeometry args={[2.0, 2.25, 0.5, effectiveBossKind === 'mosaic' ? 6 : 16]} />
                   <meshStandardMaterial
-                    color={pad.color}
-                    emissive={pad.color}
-                    emissiveIntensity={isTarget ? 1.65 : 0.28}
+                    color={padColor}
+                    emissive={padColor}
+                    emissiveIntensity={isTarget ? 1.55 : effectiveBossKind === 'mosaic' ? 0.55 : 0.25}
                     roughness={0.22}
-                    metalness={stage.bossKind === 'fashion' ? 0.65 : 0.2}
+                    metalness={effectiveBossKind === 'fashion' ? 0.72 : 0.2}
                   />
                 </mesh>
-                {isTarget && (
+                {showBeacon && (
                   <mesh position={[0, 7.5, 0]}>
-                    <cylinderGeometry args={[0.45, 1.5, 15, 14, 1, true]} />
+                    <cylinderGeometry
+                      args={[
+                        effectiveBossKind === 'echo_dance' ? 1.2 : 0.45,
+                        effectiveBossKind === 'echo_dance' ? 2.4 : 1.5,
+                        15,
+                        14,
+                        1,
+                        true,
+                      ]}
+                    />
                     <meshBasicMaterial
-                      color={pad.color}
+                      color={padColor}
                       transparent
-                      opacity={0.28}
+                      opacity={effectiveBossKind === 'echo_dance' ? 0.38 : 0.28}
                       blending={THREE.AdditiveBlending}
                       depthWrite={false}
                       side={THREE.DoubleSide}

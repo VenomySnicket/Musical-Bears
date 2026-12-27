@@ -40,7 +40,8 @@ export const BBF_DEFAULT_SCALE_TIER = 8;
  * - Wind Bear: 111% of base (4s straight Gust, 15s wide zig-zag slide + Cyclone Pivots)
  */
 export const BBF_BASE_SPEED = 18.0; // 100% (Flora base) at 90% overall game flow speed
-export const BBF_OFFICIAL_BURN_SECONDS = 90.0;
+export const BBF_OFFICIAL_BURN_SECONDS = 27.0;
+export const BBF_FLAG_START_DELAY_SECONDS = 10.0;
 export const BBF_FIRE_COOLDOWN_SECONDS = 3.0;
 export const BBF_WIND_GUST_SECONDS = 4.0;
 export const BBF_WIND_SLIDE_SECONDS = 15.0;
@@ -133,8 +134,8 @@ export const BBF_ROLE_MATCHUP_SUMMARY: Record<
 > = {
   flag: {
     beats: 'None (Objective Runner)',
-    weakTo: 'All Elementals (90s Burn from Fire)',
-    movement: '92% speed · Free movement · ONLY role that Jumps & Dashes',
+    weakTo: 'All Elementals (27s Burn from Fire)',
+    movement: '92% speed · 10s kickoff exit delay · Free move · ONLY role that Jumps & Dashes',
     special: 'Unite with your allied Flag Bear INSIDE the Center Gazebo for +250 pts each.',
     canJump: true,
   },
@@ -142,7 +143,7 @@ export const BBF_ROLE_MATCHUP_SUMMARY: Record<
     beats: 'Flora, Flag, & flanked Fire',
     weakTo: 'Water, Wind, head-on Fire',
     movement: '110% of Flag speed · Locks straight in 1 direction, 3s cooldown to change direction',
-    special: 'Fire vs Fire: Head-on = Mutual KO; Side/Back = Aggressor wins! Burns Flag Bears for 90s.',
+    special: 'Fire vs Fire: Head-on = Mutual KO; Side/Back = Aggressor wins! Burns Flag Bears for 27s.',
     canJump: false,
   },
   water: {
@@ -187,6 +188,7 @@ export interface BbfActor {
   scaleTier: number;
   invulnTimer: number;
   burnTimer: number;
+  startDelayTimer: number;
   tagCooldown: number;
   tags: number;
   resets: number;
@@ -216,6 +218,7 @@ export interface BbfActor {
 
 export function createInitialRoleMovementState(seed: number) {
   return {
+    startDelayTimer: 0,
     fireLocked: false,
     fireDirX: 0,
     fireDirZ: 0,
@@ -243,7 +246,14 @@ export function applyRoleMovementPhysics(
   fieldHalf: number,
   dt: number
 ): string {
-  // Burned Flag Bear stuck in Genesis Zone spawn!
+  // Flag Bear 10-second kickoff exit hold in Genesis Zone
+  if (actor.startDelayTimer > 0) {
+    actor.vx = 0;
+    actor.vz = 0;
+    return `FLAG RELEASE ${Math.ceil(actor.startDelayTimer)}s`;
+  }
+
+  // Burned Flag Bear stuck in Genesis Zone spawn (27s sit-out)
   if (actor.burnTimer > 0) {
     actor.vx = 0;
     actor.vz = 0;
@@ -441,12 +451,13 @@ function getFacingVector(actor: Pick<BbfActor, 'vx' | 'vz' | 'yaw'>): [number, n
  * - Standard elemental matrix otherwise.
  */
 export function resolveBbfInteraction(
-  a: Pick<BbfActor, 'teamId' | 'role' | 'x' | 'z' | 'vx' | 'vz' | 'yaw' | 'invulnTimer' | 'burnTimer'>,
-  b: Pick<BbfActor, 'teamId' | 'role' | 'x' | 'z' | 'vx' | 'vz' | 'yaw' | 'invulnTimer' | 'burnTimer'>
+  a: Pick<BbfActor, 'teamId' | 'role' | 'x' | 'z' | 'vx' | 'vz' | 'yaw' | 'invulnTimer' | 'burnTimer' | 'startDelayTimer'>,
+  b: Pick<BbfActor, 'teamId' | 'role' | 'x' | 'z' | 'vx' | 'vz' | 'yaw' | 'invulnTimer' | 'burnTimer' | 'startDelayTimer'>
 ): BbfInteractionOutcome {
   if (!areOpponents(a.teamId, b.teamId)) return 'none';
   if (a.invulnTimer > 0 || b.invulnTimer > 0) return 'none';
   if (a.burnTimer > 0 || b.burnTimer > 0) return 'none';
+  if (a.startDelayTimer > 0 || b.startDelayTimer > 0) return 'none';
 
   if (a.role === 'fire' && b.role === 'fire') {
     const dx = b.x - a.x;

@@ -8,6 +8,7 @@ import { useCameraOrbit } from '../../lib/useCameraOrbit';
 import {
   applyRoleMovementPhysics,
   BBF_DEFAULT_SCALE_TIER,
+  BBF_FLAG_START_DELAY_SECONDS,
   BBF_FLORA_ROOT_SECONDS,
   BBF_OFFICIAL_BURN_SECONDS,
   canRoleDashInBbf,
@@ -321,6 +322,7 @@ export function BattleBearFlagScene() {
   const countdownTimerRef = useRef(0);
   const hudSyncTimerRef = useRef(0);
   const matchElapsedRef = useRef(0);
+  const flagsReleasedRef = useRef(false);
 
   const actorsRef = useRef<BbfActor[]>([]);
 
@@ -541,6 +543,7 @@ export function BattleBearFlagScene() {
       sacrifices: 0,
       seed: 0,
       ...createInitialRoleMovementState(0),
+      startDelayTimer: bbfPlayerRole === 'flag' ? BBF_FLAG_START_DELAY_SECONDS : 0,
     };
 
     const cpuActors: BbfActor[] = squadBears.map((sb) => {
@@ -575,6 +578,7 @@ export function BattleBearFlagScene() {
         sacrifices: 0,
         seed: sb.seed,
         ...createInitialRoleMovementState(sb.seed),
+        startDelayTimer: sb.role === 'flag' ? BBF_FLAG_START_DELAY_SECONDS : 0,
       };
     });
 
@@ -586,6 +590,7 @@ export function BattleBearFlagScene() {
     wasAirborne.current = false;
     countdownTimerRef.current = 2.4;
     matchElapsedRef.current = 0;
+    flagsReleasedRef.current = false;
 
     if (playerGroup.current) {
       playerGroup.current.position.set(pSpawn.x, pY, pSpawn.z);
@@ -655,7 +660,7 @@ export function BattleBearFlagScene() {
         setBbfCountdown(0);
         setBbfMatchPhase('playing');
         audioEngine.playNote('C6', '8n');
-        setToast('KICKOFF! Unite allied Flags INSIDE the Center Gazebo!');
+        setToast('KICKOFF! Elementals engage — Flag Bears release in 10s!');
       } else {
         const cur = useGameStore.getState().bbfCountdown;
         if (cur !== sec) {
@@ -682,7 +687,15 @@ export function BattleBearFlagScene() {
         const a = actors[i];
         if (a.invulnTimer > 0) a.invulnTimer = Math.max(0, a.invulnTimer - dt);
         if (a.burnTimer > 0) a.burnTimer = Math.max(0, a.burnTimer - dt);
+        if (a.startDelayTimer > 0) a.startDelayTimer = Math.max(0, a.startDelayTimer - dt);
         if (a.tagCooldown > 0) a.tagCooldown = Math.max(0, a.tagCooldown - dt);
+      }
+
+      if (!flagsReleasedRef.current && matchElapsedRef.current >= BBF_FLAG_START_DELAY_SECONDS) {
+        flagsReleasedRef.current = true;
+        audioEngine.playGateOpen();
+        pushBbfKillFeed('FLAG BEARS RELEASED! Race to the Center Gazebo!', '#facc15');
+        setToast('FLAG BEARS RELEASED! Unite allied Flags INSIDE the Center Gazebo!');
       }
 
       // === 1) PLAYER STRICT ROLE MOVEMENT PHYSICS ===
@@ -718,8 +731,8 @@ export function BattleBearFlagScene() {
 
       if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
 
-      // STRICT RULE: Only Flag Bears can jump!
-      if (playerCanJump && player.burnTimer <= 0) {
+      // STRICT RULE: Only Flag Bears can jump (and not while burned or held at kickoff)!
+      if (playerCanJump && player.burnTimer <= 0 && player.startDelayTimer <= 0) {
         const wantsJump = jumpQueued.current > 0 || (k['Space'] && pGrounded);
         if (wantsJump && coyoteTimer.current > 0) {
           player.vy = 15.8 * playerAgility;
@@ -766,7 +779,7 @@ export function BattleBearFlagScene() {
       player.airHeight = Math.max(0, player.y - pGroundY);
       playerAirHeightRef.current = player.airHeight;
       playerScaleRef.current = playerScale;
-      playerInvulnRef.current = player.invulnTimer > 0 || player.burnTimer > 0;
+      playerInvulnRef.current = player.invulnTimer > 0 || player.burnTimer > 0 || player.startDelayTimer > 0;
       playerVfxRef.current.active =
         (player.role === 'fire' && player.fireLocked) ||
         (player.role === 'flora' && player.floraRootTimer > 0) ||
@@ -804,7 +817,7 @@ export function BattleBearFlagScene() {
         bot.z = Math.max(-HALF + 3, Math.min(HALF - 3, bot.z + bot.vz * dt));
         const gY = getWalkableHeight(bot.x, bot.z);
 
-        if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0) {
+        if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0 && bot.startDelayTimer <= 0) {
           bot.vy = 14.8 * botAgility;
         }
         bot.vy -= 30 * dt;
@@ -817,7 +830,7 @@ export function BattleBearFlagScene() {
 
         entry.airHeightRef.current = bot.airHeight;
         entry.scaleRef.current = getScaleForTier(bot.scaleTier);
-        entry.invulnRef.current = bot.invulnTimer > 0 || bot.burnTimer > 0;
+        entry.invulnRef.current = bot.invulnTimer > 0 || bot.burnTimer > 0 || bot.startDelayTimer > 0;
         entry.vfxRef.current.active =
           (bot.role === 'fire' && bot.fireLocked) ||
           (bot.role === 'flora' && bot.floraRootTimer > 0) ||
@@ -892,7 +905,7 @@ export function BattleBearFlagScene() {
         const actionVerb = reasonNote
           ? reasonNote
           : burned
-          ? 'BURNED (90s)'
+          ? 'BURNED (27s)'
           : loser.role === 'flora'
           ? 'tagged'
           : 'tagged';
@@ -910,7 +923,7 @@ export function BattleBearFlagScene() {
           audioEngine.playNote('C3', '8n');
           setToast(
             burned
-              ? `BURNED by ${winner.label}! Stuck in Genesis Zone for 90s · Size ${loser.scaleTier + 1}/17`
+              ? `BURNED by ${winner.label}! Sit-out in Genesis Zone for 27s · Size ${loser.scaleTier + 1}/17`
               : `Reset by ${winner.label}! Size ${loser.scaleTier + 1}/17`
           );
         }
@@ -918,13 +931,13 @@ export function BattleBearFlagScene() {
 
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
-        if (a.burnTimer > 0) continue;
+        if (a.burnTimer > 0 || a.startDelayTimer > 0) continue;
         const scaleA = getScaleForTier(a.scaleTier);
         const hurtboxA = a.isPlayer ? playerLiability.hurtboxBonus : 0;
 
         for (let j = i + 1; j < actors.length; j++) {
           const b = actors[j];
-          if (b.burnTimer > 0) continue;
+          if (b.burnTimer > 0 || b.startDelayTimer > 0) continue;
 
           const dx = b.x - a.x;
           const dz = b.z - a.z;

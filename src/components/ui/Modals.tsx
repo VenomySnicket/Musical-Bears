@@ -535,8 +535,12 @@ export function BuilderModal() {
   const importLevelCode = useGameStore((s) => s.importLevelCode);
   const setToast = useGameStore((s) => s.setToast);
   const resetBoss = useGameStore((s) => s.resetBoss);
+  const generateAiTundraLevel = useGameStore((s) => s.generateAiTundraLevel);
+  const activeAiLevel = useGameStore((s) => s.activeAiLevel);
+  const clearAiTundraLevel = useGameStore((s) => s.clearAiTundraLevel);
 
   const [codeInput, setCodeInput] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
 
   if (!show) return null;
 
@@ -569,6 +573,40 @@ export function BuilderModal() {
         </div>
 
         <div className="grid gap-4 overflow-y-auto p-5 md:grid-cols-2">
+          {/* Live AI Level Generator */}
+          <div className="space-y-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 md:col-span-2">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                <Sparkles className="h-3.5 w-3.5" /> Live AI Level Generator
+              </span>
+              {activeAiLevel && (
+                <button
+                  onClick={clearAiTundraLevel}
+                  className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-white/20"
+                >
+                  Reset to Story Level
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Describe a musical world (e.g. Neon Runway Jazz, Crystal Rhythm Temple...)"
+                className="min-w-[200px] flex-1 rounded-lg bg-slate-950 px-3 py-2 text-xs text-white outline-none ring-1 ring-white/15 focus:ring-emerald-400"
+              />
+              <button
+                onClick={async () => {
+                  await generateAiTundraLevel(aiPrompt || 'Neon Runway Jazz');
+                  setShow(false);
+                }}
+                className="rounded-lg bg-emerald-400 px-4 py-2 text-xs font-black text-slate-950 hover:bg-emerald-300"
+              >
+                Generate Level
+              </button>
+            </div>
+          </div>
+
           <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/70 p-4">
             <div className="text-xs font-bold uppercase tracking-wider text-sky-300">Puzzle Tundra Biome</div>
             <div className="flex flex-wrap gap-1.5">

@@ -24,8 +24,15 @@ import {
 } from 'lucide-react';
 import { useGameStore } from './lib/store';
 import { getCubivoreGait, MAX_BODY_BLOCKS } from './lib/cubivore';
-import { BBF_SCALE_COUNT, canRoleDashInBbf, canRoleJumpInBbf, getScaleForTier } from './lib/bbfEngine';
+import {
+  BBF_FLAG_START_DELAY_SECONDS,
+  BBF_SCALE_COUNT,
+  canRoleDashInBbf,
+  canRoleJumpInBbf,
+  getScaleForTier,
+} from './lib/bbfEngine';
 import { getAdventureStageInfo } from './lib/musicalAdventure';
+import { BOSS_ARCHETYPE_META } from './lib/aiLevelGenerator';
 import { bbfRadarState } from './lib/bbfRadar';
 import { cameraOrbitInput } from './lib/useCameraOrbit';
 import {
@@ -152,8 +159,13 @@ function BbfTopMiddleScoreboard() {
   const bbfMatchElapsedSec = useGameStore((s) => s.bbfMatchElapsedSec);
   const bbfRanked = useGameStore((s) => s.bbfRanked);
   const bbfFormat = useGameStore((s) => s.bbfFormat);
+  const bbfMatchPhase = useGameStore((s) => s.bbfMatchPhase);
   const bbfPlayerBurnLeft = useGameStore((s) => s.bbfPlayerBurnLeft);
   const bbfPlayerStatusText = useGameStore((s) => s.bbfPlayerStatusText);
+  const flagReleaseLeft =
+    bbfMatchPhase === 'playing' && bbfMatchElapsedSec < BBF_FLAG_START_DELAY_SECONDS
+      ? Math.ceil(BBF_FLAG_START_DELAY_SECONDS - bbfMatchElapsedSec)
+      : 0;
 
   return (
     <div className="pointer-events-none fixed left-1/2 top-3 z-40 flex -translate-x-1/2 flex-col items-center gap-1.5">
@@ -213,10 +225,14 @@ function BbfTopMiddleScoreboard() {
         </div>
       </div>
 
-      {/* Live Burn / Movement State Pill */}
+      {/* Live Burn / Flag Release / Movement State Pill */}
       {bbfPlayerBurnLeft > 0.05 ? (
         <div className="flex items-center gap-1.5 rounded-full border border-rose-400/60 bg-rose-600/95 px-3.5 py-1 font-mono text-xs font-black text-white shadow-xl">
-          <Flame className="h-3.5 w-3.5" /> BURNED IN SPAWN · {Math.ceil(bbfPlayerBurnLeft)}s
+          <Flame className="h-3.5 w-3.5" /> BURNED SIT-OUT · {Math.ceil(bbfPlayerBurnLeft)}s
+        </div>
+      ) : flagReleaseLeft > 0 ? (
+        <div className="flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-amber-500/90 px-3.5 py-1 font-mono text-xs font-black text-slate-950 shadow-xl">
+          <Flag className="h-3.5 w-3.5" /> FLAG BEARS RELEASE IN {flagReleaseLeft}s
         </div>
       ) : bbfPlayerStatusText ? (
         <div className="hud-glass rounded-full border border-amber-400/40 px-3 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-200 shadow-lg">
@@ -238,6 +254,8 @@ export default function App() {
   const setMuted = useGameStore((s) => s.setMuted);
   const zones = useGameStore((s) => s.zones);
   const activeZoneId = useGameStore((s) => s.activeZoneId);
+  const playerInBossZone = useGameStore((s) => s.playerInBossZone);
+  const activeAiLevel = useGameStore((s) => s.activeAiLevel);
   const echoProgress = useGameStore((s) => s.echoProgress);
   const gateUnlocked = useGameStore((s) => s.gateUnlocked);
   const shirleyHitCount = useGameStore((s) => s.shirleyHitCount);
@@ -519,17 +537,21 @@ export default function App() {
           <div className="pointer-events-auto hud-glass flex flex-wrap items-center gap-2.5 rounded-2xl px-4 py-2.5 text-xs shadow-xl">
             <div
               className={`rounded-md px-2 py-0.5 font-mono font-bold ${
-                stage.isInBetweenRealm
+                activeAiLevel
+                  ? 'bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50'
+                  : stage.isInBetweenRealm
                   ? 'bg-fuchsia-500/30 text-fuchsia-200 ring-1 ring-fuchsia-400/60'
                   : stage.isBossStage
                   ? 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-400/50'
                   : 'bg-sky-500/20 text-sky-200'
               }`}
             >
-              {stage.isInBetweenRealm && stage.episode
+              {activeAiLevel
+                ? `AI · ${activeAiLevel.title} (${BOSS_ARCHETYPE_META[activeAiLevel.bossArchetype].badge})`
+                : stage.isInBetweenRealm && stage.episode
                 ? `IN-BETWEEN · ${stage.episode.id}`
                 : stage.isBossStage
-                ? `BOSS #${stage.bearNumber} (${stage.bossKind.toUpperCase()})`
+                ? `BOSS #${stage.bearNumber} · ${BOSS_ARCHETYPE_META[stage.bossKind].badge}`
                 : `Lv ${stage.levelNumber} · Sec ${stage.sectionInLevel}/10 (#${stage.bearNumber})`}
             </div>
             <div>
@@ -566,9 +588,10 @@ export default function App() {
                 <Sparkles className="h-3 w-3" /> Next Section
               </button>
             )}
-            {activeZone && (
+            {(activeZone || playerInBossZone) && (
               <div className="flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-200 ring-1 ring-emerald-400/40">
-                <EyeOff className="h-3 w-3" /> ♪ {activeZone.title} · Hidden from Legacy Shirleys
+                <EyeOff className="h-3 w-3" />{' '}
+                {playerInBossZone ? 'Boss Zone · Hidden from Legacy Shirleys' : `♪ ${activeZone?.title} · Hidden from Legacy Shirleys`}
               </div>
             )}
           </div>

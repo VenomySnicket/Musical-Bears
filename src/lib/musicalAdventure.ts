@@ -1,4 +1,5 @@
 import type { ContentEdition } from '../types';
+import { pickBossArchetypeForStage, type BossPuzzleArchetype } from './aiLevelGenerator';
 
 /** Official Musical Bears YouTube Shorts & Episodes Playlist */
 export const OFFICIAL_YOUTUBE_PLAYLIST_ID = 'PL5OooRaOCv0YR3BvDksBvh7ryg4avQXV9';
@@ -125,7 +126,7 @@ export interface AdventureStageInfo {
   levelNumber: number; // Math.ceil(bearNumber / 10)
   sectionInLevel: number; // 1..10
   isBossStage: boolean; // every 10th bear OR In-Between Realm
-  bossKind: 'musical' | 'fashion';
+  bossKind: BossPuzzleArchetype;
   isInBetweenRealm: boolean;
   episode: InBetweenEpisode | null;
   biome: 'aurora' | 'sepia' | 'swamp' | 'afterparty' | 'negative';
@@ -166,9 +167,8 @@ export function getAdventureStageInfo(
   const episode = inBetweenRealm ? getInBetweenEpisodeForBear(safeBear, true, config) : null;
   const isInBetweenRealm = Boolean(inBetweenRealm && episode);
   const isBossStage = isInBetweenRealm || safeBear % 10 === 0;
-  // Alternate Musical vs Fashion/Design boss puzzles so every 10th bear feels fresh & tougher!
-  const bossKind: 'musical' | 'fashion' =
-    isInBetweenRealm ? 'musical' : Math.floor(safeBear / 10) % 2 === 1 ? 'musical' : 'fashion';
+  // Unique rotating Boss Puzzle archetype per boss & In-Between Realm so no two boss encounters feel the same
+  const bossKind: BossPuzzleArchetype = pickBossArchetypeForStage(safeBear, isInBetweenRealm);
 
   const normalBiomes: Array<'aurora' | 'sepia' | 'swamp' | 'afterparty'> = [
     'aurora',

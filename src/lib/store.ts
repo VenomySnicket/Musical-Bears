@@ -29,6 +29,11 @@ import {
   type MusicalAdminConfig,
 } from './musicalAdventure';
 import {
+  BOSS_ARCHETYPE_META,
+  generateLiveAiLevel,
+  type GeneratedLevelSpec,
+} from './aiLevelGenerator';
+import {
   loadSiweSession,
   saveSiweSession,
   type SiweSession,
@@ -222,6 +227,11 @@ interface GameState {
   setMuted: (v: boolean) => void;
   activeZoneId: string | null;
   setActiveZoneId: (id: string | null) => void;
+  playerInBossZone: boolean;
+  setPlayerInBossZone: (v: boolean) => void;
+  activeAiLevel: GeneratedLevelSpec | null;
+  generateAiTundraLevel: (prompt: string) => Promise<void>;
+  clearAiTundraLevel: () => void;
   zones: SongZone[];
   collectShard: (zoneId: string) => void;
   unlockedSongs: string[];
@@ -571,6 +581,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       inBetweenRealm: nextInBetween,
       tundraLevel: stage.levelNumber,
       tundraBiome: stage.biome,
+      activeAiLevel: null,
       levelCleared: false,
       echoProgress: 0,
       gateUnlocked: false,
@@ -587,7 +598,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (stage.isInBetweenRealm && stage.episode) {
       get().setToast(`Entered THE IN-BETWEEN REALM — ${stage.episode.title}!`);
     } else if (stage.isBossStage) {
-      get().setToast(`BOSS SECTION: Bear #${nextBear} (${stage.bossKind === 'fashion' ? 'Fashion Design' : 'Musical'} Showdown)!`);
+      get().setToast(`BOSS #${nextBear}: ${BOSS_ARCHETYPE_META[stage.bossKind].name}!`);
     } else {
       get().setToast(`Level ${stage.levelNumber} · Section ${stage.sectionInLevel} — Short #${nextBear} Unlocked!`);
     }
@@ -602,6 +613,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       inBetweenRealm: stage.isInBetweenRealm,
       tundraLevel: stage.levelNumber,
       tundraBiome: stage.biome,
+      activeAiLevel: null,
       levelCleared: false,
       echoProgress: 0,
       gateUnlocked: false,
@@ -674,6 +686,32 @@ export const useGameStore = create<GameState>((set, get) => ({
   setMuted: (muted) => set({ muted }),
   activeZoneId: null,
   setActiveZoneId: (activeZoneId) => set({ activeZoneId }),
+  playerInBossZone: false,
+  setPlayerInBossZone: (playerInBossZone) =>
+    set((s) => (s.playerInBossZone === playerInBossZone ? s : { playerInBossZone })),
+  activeAiLevel: null,
+  generateAiTundraLevel: async (prompt) => {
+    const s = get();
+    const spec = await generateLiveAiLevel(prompt, s.adventureBearNum);
+    set({
+      mode: 'tundra',
+      activeAiLevel: spec,
+      tundraBiome: spec.biome,
+      zones: spec.zones,
+      levelCleared: false,
+      echoProgress: 0,
+      gateUnlocked: false,
+      bossHp: spec.bossSteps,
+      bossMaxHp: spec.bossSteps,
+      bossDefeated: false,
+    });
+    get().setToast(`Generated Level: "${spec.title}" · Boss: ${BOSS_ARCHETYPE_META[spec.bossArchetype].name}`);
+  },
+  clearAiTundraLevel: () =>
+    set({
+      activeAiLevel: null,
+      zones: INITIAL_ZONES.map((z) => ({ ...z, shardCount: 0, collected: false })),
+    }),
   zones: INITIAL_ZONES,
   collectShard: (zoneId) =>
     set((s) => {
