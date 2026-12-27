@@ -71,9 +71,10 @@ export interface BbfObstacle {
 
 export type BbfRole = 'flag' | 'fire' | 'water' | 'wind' | 'flora';
 export type BbfTeamId = 0 | 1 | 2 | 3;
-export type BbfFormat = 'traditional' | 'double' | 'triple';
+export type BbfFormat = 'traditional' | 'double' | 'triple' | 'professional';
 export type BbfCameraView = 'close' | 'wide' | 'stadium';
 export type BbfMatchPhase = 'lobby' | 'countdown' | 'playing' | 'finished';
+export type ContentEdition = 'kids_11plus' | 'adult';
 
 export interface BbfKillFeedItem {
   id: number;
@@ -84,6 +85,7 @@ export interface BbfKillFeedItem {
 
 export interface BbfTeamConfig {
   id: BbfTeamId;
+  teamNumber: 1 | 2 | 3 | 4;
   letter: 'A' | 'B' | 'C' | 'D';
   name: string;
   alliance: 'The Paw' | 'The Claw';
@@ -95,10 +97,10 @@ export interface BbfTeamConfig {
 }
 
 export const BBF_TEAMS: BbfTeamConfig[] = [
-  { id: 0, letter: 'A', name: 'Team A', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -106, cornerZ: 106 },
-  { id: 1, letter: 'B', name: 'Team B', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -106, cornerZ: -106 },
-  { id: 2, letter: 'C', name: 'Team C', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 106, cornerZ: -106 },
-  { id: 3, letter: 'D', name: 'Team D', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 106, cornerZ: 106 },
+  { id: 0, teamNumber: 1, letter: 'A', name: 'Team 1', alliance: 'The Paw', color: '#38bdf8', primary: '#0284c7', secondary: '#bae6fd', cornerX: -106, cornerZ: 106 },
+  { id: 1, teamNumber: 2, letter: 'B', name: 'Team 2', alliance: 'The Paw', color: '#facc15', primary: '#ca8a04', secondary: '#fef08a', cornerX: -106, cornerZ: -106 },
+  { id: 2, teamNumber: 3, letter: 'C', name: 'Team 3', alliance: 'The Claw', color: '#f43f5e', primary: '#be123c', secondary: '#fecdd3', cornerX: 106, cornerZ: -106 },
+  { id: 3, teamNumber: 4, letter: 'D', name: 'Team 4', alliance: 'The Claw', color: '#a855f7', primary: '#7e22ce', secondary: '#e9d5ff', cornerX: 106, cornerZ: 106 },
 ];
 
 export const BBF_ROLE_BELT_COLORS: Record<BbfRole, string> = {
@@ -117,11 +119,15 @@ export const BBF_ROLE_LABELS: Record<BbfRole, string> = {
   flora: 'Flora Bear',
 };
 
-/** Official counts on field per team (excluding coaches/assistants & pro subs). */
-export const BBF_FORMAT_COUNTS: Record<BbfFormat, { label: string; fire: number; water: number; wind: number; flora: number; perTeam: number }> = {
-  traditional: { label: '6v6v6v6 (24)', fire: 1, water: 1, wind: 1, flora: 2, perTeam: 6 },
-  double: { label: '11v11v11v11 (44)', fire: 2, water: 2, wind: 2, flora: 4, perTeam: 11 },
-  triple: { label: '16v16v16v16 (64)', fire: 3, water: 3, wind: 3, flora: 6, perTeam: 16 },
+/** Official counts on field per team (Traditional, Double, Triple, and Professional Set). */
+export const BBF_FORMAT_COUNTS: Record<
+  BbfFormat,
+  { label: string; fire: number; water: number; wind: number; flora: number; perTeam: number; coachesPerTeam: number }
+> = {
+  traditional: { label: 'Traditional · 6v6v6v6 (24)', fire: 1, water: 1, wind: 1, flora: 2, perTeam: 6, coachesPerTeam: 3 },
+  double: { label: 'Double · 11v11v11v11 (44)', fire: 2, water: 2, wind: 2, flora: 4, perTeam: 11, coachesPerTeam: 3 },
+  triple: { label: 'Triple · 16v16v16v16 (64)', fire: 3, water: 3, wind: 3, flora: 6, perTeam: 16, coachesPerTeam: 4 },
+  professional: { label: 'Pro Set · 26v26v26v26 (104)', fire: 5, water: 5, wind: 5, flora: 10, perTeam: 26, coachesPerTeam: 7 },
 };
 
 export interface MerchItem {

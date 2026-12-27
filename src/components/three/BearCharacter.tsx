@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { BearPalette, CubeMaterial } from '../../types';
+import type { BbfRole, BearPalette, CubeMaterial } from '../../types';
 import {
   analyzeSkeleton,
   getCubivoreGait,
@@ -19,12 +19,13 @@ import {
 
 const CORNER_RADIUS_RATIO = 0.032; // Minimal rounded corner/edge border (3.2% of cube side) so bear art fills 100% of each flat face
 
-// Shared singleton caches (high performance across 24–64 bears!)
+// Shared singleton caches (high performance across 24–104 bears!)
 const textureCache = new Map<string, Promise<THREE.Texture | null>>();
 const resolvedTextureCache = new Map<string, THREE.Texture | null>();
 const watercolorCache = new Map<string, THREE.CanvasTexture>();
 const borderMaterialCache = new Map<string, THREE.Material>();
 const portraitMaterialCache = new Map<string, THREE.MeshStandardMaterial>();
+const overheadLabelMatCache = new Map<string, THREE.SpriteMaterial>();
 
 let sharedMetalBump: THREE.CanvasTexture | null = null;
 let sharedGemBump: THREE.CanvasTexture | null = null;
@@ -33,7 +34,7 @@ let sharedWoodTex: THREE.CanvasTexture | null = null;
 let sharedNebulaTex: THREE.CanvasTexture | null = null;
 let sharedUnitFramedCubeGeo: THREE.BufferGeometry | null = null;
 
-// Shared unit indicator geometries (allocated once globally)
+// Shared unit indicator & elemental VFX geometries (allocated once globally)
 let sharedShadowGeo: THREE.CircleGeometry | null = null;
 let sharedTeamRingGeo: THREE.RingGeometry | null = null;
 let sharedPlayerRingGeo: THREE.RingGeometry | null = null;
@@ -42,6 +43,9 @@ let sharedFlagPoleGeo: THREE.CylinderGeometry | null = null;
 let sharedFlagClothGeo: THREE.BoxGeometry | null = null;
 let sharedAuraGeo: THREE.SphereGeometry | null = null;
 let sharedJointGeo: THREE.SphereGeometry | null = null;
+let sharedFlameGeo: THREE.ConeGeometry | null = null;
+let sharedWaveRingGeo: THREE.TorusGeometry | null = null;
+let sharedFlowerPetalGeo: THREE.OctahedronGeometry | null = null;
 let sharedFlagPoleMat: THREE.MeshStandardMaterial | null = null;
 let sharedJointMat: THREE.MeshStandardMaterial | null = null;
 
@@ -49,11 +53,14 @@ function getSharedGeos() {
   if (!sharedShadowGeo) sharedShadowGeo = new THREE.CircleGeometry(0.64, 18);
   if (!sharedTeamRingGeo) sharedTeamRingGeo = new THREE.RingGeometry(0.62, 0.78, 22);
   if (!sharedPlayerRingGeo) sharedPlayerRingGeo = new THREE.RingGeometry(0.84, 0.98, 24);
-  if (!sharedRoleGemGeo) sharedRoleGemGeo = new THREE.OctahedronGeometry(0.36, 0);
-  if (!sharedFlagPoleGeo) sharedFlagPoleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.5, 6);
-  if (!sharedFlagClothGeo) sharedFlagClothGeo = new THREE.BoxGeometry(0.95, 0.55, 0.06);
+  if (!sharedRoleGemGeo) sharedRoleGemGeo = new THREE.OctahedronGeometry(0.34, 0);
+  if (!sharedFlagPoleGeo) sharedFlagPoleGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.8, 6);
+  if (!sharedFlagClothGeo) sharedFlagClothGeo = new THREE.BoxGeometry(1.05, 0.58, 0.06);
   if (!sharedAuraGeo) sharedAuraGeo = new THREE.SphereGeometry(0.95, 14, 14);
   if (!sharedJointGeo) sharedJointGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  if (!sharedFlameGeo) sharedFlameGeo = new THREE.ConeGeometry(0.22, 0.72, 5);
+  if (!sharedWaveRingGeo) sharedWaveRingGeo = new THREE.TorusGeometry(1.05, 0.1, 6, 20);
+  if (!sharedFlowerPetalGeo) sharedFlowerPetalGeo = new THREE.OctahedronGeometry(0.26, 0);
   if (!sharedFlagPoleMat) {
     sharedFlagPoleMat = new THREE.MeshStandardMaterial({ color: '#facc15', metalness: 0.88, roughness: 0.18 });
   }
@@ -75,9 +82,59 @@ function getSharedGeos() {
     flagClothGeo: sharedFlagClothGeo,
     auraGeo: sharedAuraGeo,
     jointGeo: sharedJointGeo,
+    flameGeo: sharedFlameGeo,
+    waveRingGeo: sharedWaveRingGeo,
+    flowerPetalGeo: sharedFlowerPetalGeo,
     flagPoleMat: sharedFlagPoleMat,
     jointMat: sharedJointMat,
   };
+}
+
+/**
+ * Pooled crisp 2-line team-colored overhead label sprite for Battle Bear Flag:
+ *   Line 1: T# Role  (e.g. "T1 Flag", "T3 Fire")
+ *   Line 2: #_ • Name of bear
+ */
+function getOverheadLabelMaterial(topLine: string, bottomLine: string, teamColor: string): THREE.SpriteMaterial {
+  const key = `${topLine}|${bottomLine}|${teamColor}`;
+  const existing = overheadLabelMatCache.get(key);
+  if (existing) return existing;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 144;
+  const ctx = canvas.getContext('2d')!;
+
+  // Sleek dark translucent pill bordered in team color
+  ctx.fillStyle = 'rgba(9, 13, 28, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(12, 10, 488, 124, 28);
+  ctx.fill();
+
+  ctx.strokeStyle = teamColor;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Line 1: T# Role (bold, team color)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 44px "Space Grotesk", sans-serif';
+  ctx.fillStyle = teamColor;
+  ctx.fillText(topLine, 256, 48);
+
+  // Line 2: #_ • Name (crisp readable sub-label in team tint)
+  const trimmedBottom = bottomLine.length > 34 ? bottomLine.slice(0, 33) + '…' : bottomLine;
+  ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(trimmedBottom, 256, 100);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  overheadLabelMatCache.set(key, mat);
+  return mat;
 }
 
 function getSharedMetalBump(): THREE.CanvasTexture {
@@ -118,18 +175,15 @@ function getSharedWatercolorTex(primary: string, accent: string): THREE.CanvasTe
 /**
  * Watertight unit cube (side = 1) with minimal slightly-rounded material corners/edges (3.2%)
  * and 100% uncropped full bear art filling the ENTIRE flat face flush on all 6 sides (300 tris total).
- *   - Group 0: Rounded cube borders, corners & beveled edges (wood, gemstone, gold, silver, etc.)
- *   - Group 1: Six flush full-face bear portrait quads with exact [0..1] UVs (zero cropping, zero occlusion)
  */
 export function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
   if (sharedUnitFramedCubeGeo) return sharedUnitFramedCubeGeo;
 
   const half = 0.5;
-  const r = CORNER_RADIUS_RATIO; // 0.032
-  const inner = half - r; // 0.468 -> portrait fills full 93.6%×93.6% flat face
+  const r = CORNER_RADIUS_RATIO;
+  const inner = half - r;
   const edgeLimit = inner + r * Math.SQRT1_2;
 
-  // 6 stops (5 quads per axis): 2 smooth bevel rings on each edge, center quad (ix===2, iy===2) = full flat face
   const stops = [-half, -(inner + r * 0.5), -inner, inner, inner + r * 0.5, half];
   const n = stops.length - 1;
 
@@ -183,7 +237,6 @@ export function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
   for (const face of faces) {
-    // 1) Pure rounded edge/corner material border (only the curved 3.2% edge ring)
     const gridIdx: number[][] = [];
     for (let iy = 0; iy <= n; iy++) {
       const row: number[] = [];
@@ -210,7 +263,6 @@ export function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
       }
     }
 
-    // 2) Flush full-face uncropped bear portrait quad (exact [0..1] UVs, zero cropping, zero recess shadow)
     const p00 = toWorld(face, -inner, -inner, half);
     const p10 = toWorld(face, inner, -inner, half);
     const p11 = toWorld(face, inner, inner, half);
@@ -237,7 +289,6 @@ export function getUnitFramedRoundedCubeGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Globally pooled high-craft PBR border materials (clearcoat, iridescence, facet/wood/metal bumps). */
 function getPooledBorderMaterial(
   materialMode: CubeMaterial,
   primary: string,
@@ -479,7 +530,6 @@ function nearestCardinal(v: THREE.Vector3, out: THREE.Vector3, exclude?: THREE.V
   out.copy(CARDINAL_AXES[bestIdx]);
 }
 
-/** Single pooled rounded material-bordered 6-sided bear cube mesh used both solo and inside articulated skeletons. */
 const BearCubeMesh = memo(function BearCubeMesh({
   imageUrl,
   materialMode,
@@ -549,11 +599,6 @@ const BearCubeMesh = memo(function BearCubeMesh({
   );
 });
 
-/**
- * Recursive hierarchical skeletal node!
- * Each child pivots around the exact shared face midpoint with its parent (`0.5 * dir * S`),
- * so attached faces NEVER detach or float apart while every block independently animates in 3D.
- */
 const SkeletonNodeRenderer = memo(function SkeletonNodeRenderer({
   node,
   cubeSize,
@@ -583,7 +628,6 @@ const SkeletonNodeRenderer = memo(function SkeletonNodeRenderer({
         jointRefs.current[node.block.id] = el;
       }}
     >
-      {/* Sleek articulated hinge bead seated at the parent-child joint seam */}
       {!isCore && (
         <mesh
           geometry={sharedGeos.jointGeo}
@@ -592,7 +636,6 @@ const SkeletonNodeRenderer = memo(function SkeletonNodeRenderer({
         />
       )}
 
-      {/* Child cube centered 0.5*S beyond the hinge + recursive descendants */}
       <group position={centerOffset}>
         <BearCubeMesh
           imageUrl={node.block.bear.imageUrl}
@@ -626,6 +669,11 @@ export interface AutoHopConfig {
   duration?: number;
 }
 
+export interface RoleVfxState {
+  active: boolean; // e.g. Fire sprinting, Flora rooted, Wind gust/pivot
+  spin: number;    // Wind Cyclone Pivot spin intensity
+}
+
 interface BearCharacterProps {
   imageUrl: string;
   palette: BearPalette;
@@ -635,29 +683,22 @@ interface BearCharacterProps {
   isLegacy?: boolean;
   teamColor?: string;
   roleColor?: string;
+  /** Elemental role for BBF role animations (fire flames, water waves, flora flowers, wind cyclone). */
+  bbfRole?: BbfRole;
+  /** Overhead team-colored label: Line 1 = "T# Role", Line 2 = "#_ • Name". */
+  overheadLabel?: { top: string; bottom: string; color: string };
   isFlagBear?: boolean;
   isPlayer?: boolean;
   castShadow?: boolean;
-  /** Optional freeform 1–9 block articulated Cubivore skeleton. */
   bodyBlocks?: CubivoreBlock[];
-  /** Optional ref supplying the player's height above terrain for jump arc, drop shadow, and squash/stretch. */
   airHeightRef?: React.MutableRefObject<number>;
-  /** Optional ref indicating active Shift Dash / Cubivore Chomp-Lunge. */
   isDashingRef?: React.MutableRefObject<boolean>;
-  /** Optional ref supplying a live dynamic scale multiplier (e.g. BBF 17-tier tag/reset scaling) with zero re-renders. */
   dynamicScaleRef?: React.MutableRefObject<number>;
-  /** Optional ref indicating temporary spawn invulnerability blink. */
   invulnRef?: React.MutableRefObject<boolean>;
-  /** Optional periodic jump config for roaming NPC / Boss blocks. */
+  roleVfxRef?: React.MutableRefObject<RoleVfxState>;
   autoHop?: AutoHopConfig;
 }
 
-/**
- * Cubivore-inspired Articulated Bear Cube Creature!
- * - 1 Bear Block: Pure 6-sided slightly-rounded tumbling roller cube with minimal PBR material borders.
- * - 2–9 Bear Blocks: Freeform connected 3D hierarchical skeleton — moves as a united creature while
- *   every attached Bear Block independently animates by its anatomical role (Leg, Wing, Tail, Neck, Crest)!
- */
 export const BearCharacter = memo(function BearCharacter({
   imageUrl,
   palette,
@@ -666,6 +707,8 @@ export const BearCharacter = memo(function BearCharacter({
   isAnimated = false,
   teamColor,
   roleColor,
+  bbfRole,
+  overheadLabel,
   isFlagBear = false,
   isPlayer = false,
   castShadow = true,
@@ -674,6 +717,7 @@ export const BearCharacter = memo(function BearCharacter({
   isDashingRef,
   dynamicScaleRef,
   invulnRef,
+  roleVfxRef,
   autoHop,
 }: BearCharacterProps) {
   const rootRef = useRef<THREE.Group>(null);
@@ -684,26 +728,32 @@ export const BearCharacter = memo(function BearCharacter({
   const shadowRef = useRef<THREE.Mesh>(null);
   const badgeRef = useRef<THREE.Group>(null);
   const flagBannerRef = useRef<THREE.Mesh>(null);
+  const vfxGroupRef = useRef<THREE.Group>(null);
+  const labelSpriteRef = useRef<THREE.Sprite>(null);
 
   const blockCount = bodyBlocks?.length ?? 1;
   const isMulti = blockCount > 1;
   const skel = useMemo(() => (bodyBlocks && bodyBlocks.length > 0 ? analyzeSkeleton(bodyBlocks) : null), [bodyBlocks]);
   const gait = useMemo(() => (bodyBlocks ? getCubivoreGait(bodyBlocks) : null), [bodyBlocks]);
 
-  // Scale block size gently as creatures grow up to 9 blocks so massive shapes read cleanly
   const baseCubeSize = !isMulti ? 2.2 : blockCount <= 4 ? 1.85 : blockCount <= 7 ? 1.65 : 1.5;
   const cubeSize = baseCubeSize * scale;
 
-  // Ground clearance so lowest blocks (even gy = -1 or -2 feet) sit flush on the terrain
   const baseCoreY = skel && isMulti ? (-skel.minGy + 0.5) * cubeSize : cubeSize * 0.5;
   const maxSpanXZ = skel && isMulti ? Math.max(skel.spanX, skel.spanZ) : 1;
   const footprintScale = isMulti ? cubeSize * (0.95 + maxSpanXZ * 0.34) : cubeSize;
   const topBlocksAboveGround = skel && isMulti ? skel.maxGy - skel.minGy + 1 : 1;
-  const badgeBaseY = cubeSize * (topBlocksAboveGround + 0.62);
+  const badgeBaseY = cubeSize * (topBlocksAboveGround + 0.58);
 
   const sharedGeos = useMemo(() => getSharedGeos(), []);
+  const labelMat = useMemo(
+    () =>
+      overheadLabel
+        ? getOverheadLabelMaterial(overheadLabel.top, overheadLabel.bottom, overheadLabel.color)
+        : null,
+    [overheadLabel?.top, overheadLabel?.bottom, overheadLabel?.color]
+  );
 
-  // Rolling & articulated skeleton kinematics state (zero per-frame allocations)
   const initializedRef = useRef(false);
   const prevXRef = useRef(0);
   const prevZRef = useRef(0);
@@ -745,6 +795,13 @@ export const BearCharacter = memo(function BearCharacter({
       }
     }
 
+    // Wind Bear theatrical Cyclone Pivot hop
+    const windSpin = roleVfxRef?.current?.spin ?? 0;
+    const pivotHop = bbfRole === 'wind' && windSpin > 0 ? Math.sin((windSpin / 0.55) * Math.PI) * 0.85 : 0;
+    // Water Bear gentle ocean-wave bobbing crest
+    const waveBob = bbfRole === 'water' ? Math.max(0, Math.sin(t * 3.1)) * 0.42 : 0;
+    const totalLift = airHeight + pivotHop + waveBob;
+
     const prevAir = prevAirRef.current;
     if (prevAir <= 0.04 && airHeight > 0.04) {
       squashYRef.current = 1.18;
@@ -773,11 +830,10 @@ export const BearCharacter = memo(function BearCharacter({
 
       const sy = squashYRef.current;
       const sxz = 1 / Math.sqrt(sy);
-      jumpLiftRef.current.position.y = airHeight;
+      jumpLiftRef.current.position.y = totalLift;
       jumpLiftRef.current.scale.set(sxz, sy, sxz);
 
       if (!isMulti && soloCubeRef.current) {
-        // === 1-BEAR MODE: Pure Tumble Roller ===
         if (dist > 0.0005 && dist < 16) {
           scratch.axis.set(dz, 0, -dx).normalize();
           const airBoost = airHeight > 0.12 ? 1.38 : 1.0;
@@ -795,6 +851,13 @@ export const BearCharacter = memo(function BearCharacter({
           rollQuat.current.slerp(scratch.targetQuat, Math.min(1, delta * 8));
         }
 
+        // Wind Cyclone Pivot theatrical Y spin
+        if (bbfRole === 'wind' && windSpin > 0) {
+          scratch.axis.set(0, 1, 0);
+          scratch.deltaQuat.setFromAxisAngle(scratch.axis, delta * 15);
+          rollQuat.current.premultiply(scratch.deltaQuat).normalize();
+        }
+
         scratch.rotMat.makeRotationFromQuaternion(rollQuat.current);
         const e = scratch.rotMat.elements;
         const half = cubeSize * 0.5;
@@ -805,7 +868,6 @@ export const BearCharacter = memo(function BearCharacter({
         soloCubeRef.current.position.y = liftY;
         soloCubeRef.current.quaternion.copy(rollQuat.current);
       } else if (isMulti && skel && creatureRootRef.current) {
-        // === 2–9 BEAR MODE: Hierarchical Independently-Animated Skeleton! ===
         const moving = dist > 0.001 && dist < 16;
         if (moving) {
           const targetYaw = Math.atan2(dx, dz);
@@ -826,7 +888,6 @@ export const BearCharacter = memo(function BearCharacter({
         const gaitId = gait?.id ?? 'loper';
         const S = cubeSize;
 
-        // United creature root locomotion (bounce, gait lean, takeoff/dash pitch)
         const bounceAmp =
           gaitId === 'serpent' ? 0.1 : gaitId === 'totem' ? 0.34 : gaitId === 'winged' ? 0.2 : 0.24;
         const strideBounce = Math.abs(s) * bounceAmp * S * mb;
@@ -840,7 +901,6 @@ export const BearCharacter = memo(function BearCharacter({
         creatureRootRef.current.position.y = baseCoreY + strideBounce + Math.sin(t * 2.8) * 0.035 * S;
         creatureRootRef.current.rotation.set(bodyPitch, yawRef.current + serpentWeave, bodyRoll);
 
-        // Animate EVERY block in the 1–9 block skeleton independently around its parent-child hinge!
         const nodes = skel.nodes;
         for (let i = 0; i < nodes.length; i++) {
           const node = nodes[i];
@@ -854,7 +914,6 @@ export const BearCharacter = memo(function BearCharacter({
           if (node.role === 'core') {
             grp.rotation.set(Math.sin(t * 2.6) * 0.03, 0, Math.cos(t * 2.1) * 0.025);
           } else if (node.role === 'leg') {
-            // Alternating diagonal stride cycle + mid-air jump tuck
             const legPhase = phase + (sideSign > 0 ? 0 : Math.PI) + gz * 1.15 + depth * 0.5;
             const swingX = airborne
               ? -0.42 - depth * 0.08
@@ -863,7 +922,6 @@ export const BearCharacter = memo(function BearCharacter({
             const idleShift = Math.sin(t * 2.2 + gx + gz) * 0.035;
             grp.rotation.set(swingX + idleShift, 0, splayZ);
           } else if (node.role === 'wing') {
-            // Double-jointed wingbeat flapping (flares wide & beats faster mid-air!)
             const flapSpeed = airborne ? 9.5 : 4.2 + mb * 3.8;
             const flapWave = Math.sin(t * flapSpeed - depth * 0.72 + phase * 0.35);
             const flapAmp = airborne ? 0.52 : 0.2 + mb * 0.24;
@@ -871,7 +929,6 @@ export const BearCharacter = memo(function BearCharacter({
             const sweepY = -sideSign * (Math.cos(t * flapSpeed - depth * 0.72) * 0.16 * (0.35 + mb));
             grp.rotation.set(airborne ? -0.1 : 0, sweepY, rotZ);
           } else if (node.role === 'tail') {
-            // Traveling sinusoidal wave down the tail chain with depth phase lag
             const lag = depth * 0.78;
             const wagY =
               Math.sin(phase * 1.12 - lag) * (0.36 + depth * 0.06) * mb +
@@ -879,14 +936,12 @@ export const BearCharacter = memo(function BearCharacter({
             const kickX = Math.cos(phase - lag) * 0.18 * mb + (airborne ? 0.18 : 0);
             grp.rotation.set(kickX, wagY, 0);
           } else if (node.role === 'neck') {
-            // Rhythmic head nod + curious idle glance + dramatic Shift Dash Chomp-Lunge!
             const lag = depth * 0.45;
             const chompX = dashing ? 0.36 : 0;
             const nodX = Math.cos(phase - lag) * 0.16 * mb + Math.sin(t * 2.4 - lag) * 0.05 + chompX;
             const lookY = Math.sin(t * 1.7 + depth) * 0.09 * (1 - mb * 0.6);
             grp.rotation.set(nodX, lookY, 0);
           } else {
-            // 'crest': springy delayed pendulum sway on stacked towers / horns / crowns
             const lag = depth * 0.62;
             const swayZ =
               Math.sin(phase - lag) * (0.2 + depth * 0.04) * mb + Math.sin(t * 2.1 - lag) * 0.06;
@@ -894,6 +949,30 @@ export const BearCharacter = memo(function BearCharacter({
             grp.rotation.set(bobX, 0, swayZ);
           }
         }
+      }
+    }
+
+    // Animate elemental role VFX (Fire embers, Water wave crests, Flora blooming flowers, Wind cyclone)
+    if (vfxGroupRef.current && bbfRole && bbfRole !== 'flag') {
+      const active = Boolean(roleVfxRef?.current?.active);
+      if (bbfRole === 'fire') {
+        vfxGroupRef.current.rotation.y = t * (active ? 6.5 : 2.2);
+        const fs = active ? 1.15 + Math.sin(t * 14) * 0.15 : 0.72;
+        vfxGroupRef.current.scale.set(fs, fs, fs);
+      } else if (bbfRole === 'water') {
+        vfxGroupRef.current.rotation.y = -t * 2.4;
+        const ws = 0.92 + Math.sin(t * 3.1) * 0.24;
+        vfxGroupRef.current.position.y = 0.45 + Math.sin(t * 3.1) * 0.32;
+        vfxGroupRef.current.scale.set(ws, 0.85, ws);
+      } else if (bbfRole === 'flora') {
+        vfxGroupRef.current.rotation.y = t * (active ? 2.6 : 1.1);
+        const bloom = active ? 1.65 + Math.sin(t * 5) * 0.12 : 0.95 + Math.sin(t * 2.2) * 0.08;
+        vfxGroupRef.current.scale.set(bloom, 1, bloom);
+      } else if (bbfRole === 'wind') {
+        const spinBoost = windSpin > 0 ? 14 : active ? 9 : 4.2;
+        vfxGroupRef.current.rotation.y += delta * spinBoost;
+        const gs = active || windSpin > 0 ? 1.32 : 0.95;
+        vfxGroupRef.current.scale.set(gs, gs, gs);
       }
     }
 
@@ -907,14 +986,17 @@ export const BearCharacter = memo(function BearCharacter({
     }
 
     if (shadowRef.current) {
-      const shadowScale = Math.max(0.45, 1 - airHeight * 0.06) * footprintScale;
+      const shadowScale = Math.max(0.45, 1 - totalLift * 0.06) * footprintScale;
       shadowRef.current.scale.set(shadowScale, shadowScale, 1);
       const mat = shadowRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.max(0.12, 0.36 - airHeight * 0.036);
+      mat.opacity = Math.max(0.12, 0.36 - totalLift * 0.036);
     }
     if (badgeRef.current) {
-      badgeRef.current.position.y = airHeight + badgeBaseY + Math.sin(t * 3.8) * 0.12;
+      badgeRef.current.position.y = totalLift + badgeBaseY + Math.sin(t * 3.8) * 0.1;
       badgeRef.current.rotation.y = t * 1.8;
+    }
+    if (labelSpriteRef.current) {
+      labelSpriteRef.current.position.y = totalLift + badgeBaseY + (isFlagBear ? 2.2 : 1.35);
     }
     if (flagBannerRef.current) {
       flagBannerRef.current.rotation.y = Math.sin(t * 7.5) * 0.25;
@@ -923,7 +1005,7 @@ export const BearCharacter = memo(function BearCharacter({
 
   return (
     <group ref={rootRef}>
-      {/* Soft Ground Contact Shadow (stays on terrain & scales to creature footprint) */}
+      {/* Soft Ground Contact Shadow */}
       <mesh
         ref={shadowRef}
         geometry={sharedGeos.shadowGeo}
@@ -934,10 +1016,68 @@ export const BearCharacter = memo(function BearCharacter({
         <meshBasicMaterial color="#020617" transparent opacity={0.36} depthWrite={false} />
       </mesh>
 
+      {/* Elemental Role Animations (Fire flames, Water waves, Flora spreading flowers, Wind gale/cyclone) */}
+      {bbfRole && bbfRole !== 'flag' && (
+        <group ref={vfxGroupRef} position={[0, 0.35, 0]}>
+          {bbfRole === 'fire' && (
+            <>
+              {[0, 1, 2, 3].map((k) => {
+                const a = (k / 4) * Math.PI * 2;
+                return (
+                  <mesh
+                    key={k}
+                    geometry={sharedGeos.flameGeo}
+                    position={[Math.cos(a) * 1.35, 0.5 + (k % 2) * 0.35, Math.sin(a) * 1.35]}
+                  >
+                    <meshBasicMaterial color={k % 2 === 0 ? '#f97316' : '#facc15'} transparent opacity={0.78} />
+                  </mesh>
+                );
+              })}
+            </>
+          )}
+          {bbfRole === 'water' && (
+            <>
+              <mesh geometry={sharedGeos.waveRingGeo} rotation={[Math.PI / 2, 0, 0]} scale={[1.35, 1.35, 1]}>
+                <meshBasicMaterial color="#38bdf8" transparent opacity={0.62} />
+              </mesh>
+              <mesh geometry={sharedGeos.waveRingGeo} position={[0, 0.55, 0]} rotation={[Math.PI / 2.2, 0.3, 0]} scale={[1.05, 1.05, 1]}>
+                <meshBasicMaterial color="#bae6fd" transparent opacity={0.48} />
+              </mesh>
+            </>
+          )}
+          {bbfRole === 'flora' && (
+            <>
+              {[0, 1, 2, 3, 4, 5].map((k) => {
+                const a = (k / 6) * Math.PI * 2;
+                const flowerCols = ['#4ade80', '#f472b6', '#facc15', '#34d399', '#fb7185', '#a3e635'];
+                return (
+                  <mesh
+                    key={k}
+                    geometry={sharedGeos.flowerPetalGeo}
+                    position={[Math.cos(a) * 1.55, 0.14, Math.sin(a) * 1.55]}
+                  >
+                    <meshBasicMaterial color={flowerCols[k]} transparent opacity={0.85} />
+                  </mesh>
+                );
+              })}
+            </>
+          )}
+          {bbfRole === 'wind' && (
+            <>
+              <mesh geometry={sharedGeos.waveRingGeo} position={[0, 0.35, 0]} rotation={[Math.PI / 2, 0.2, 0]} scale={[1.3, 1.3, 1]}>
+                <meshBasicMaterial color="#e2e8f0" transparent opacity={0.65} />
+              </mesh>
+              <mesh geometry={sharedGeos.waveRingGeo} position={[0, 1.05, 0]} rotation={[Math.PI / 2, -0.25, 0]} scale={[1.55, 1.55, 1]}>
+                <meshBasicMaterial color="#bae6fd" transparent opacity={0.45} />
+              </mesh>
+            </>
+          )}
+        </group>
+      )}
+
       {/* Jumping & Squashing Wrapper */}
       <group ref={jumpLiftRef}>
         {!isMulti || !skel ? (
-          /* Single Rolling Bear Cube */
           <group ref={soloCubeRef} position={[0, cubeSize * 0.5, 0]}>
             <BearCubeMesh
               imageUrl={imageUrl}
@@ -950,7 +1090,6 @@ export const BearCharacter = memo(function BearCharacter({
             />
           </group>
         ) : (
-          /* Freeform 2–9 Block Hierarchical Articulated Cubivore Skeleton */
           <group ref={creatureRootRef} position={[0, baseCoreY, 0]}>
             <SkeletonNodeRenderer
               node={skel.root}
@@ -964,7 +1103,7 @@ export const BearCharacter = memo(function BearCharacter({
         )}
       </group>
 
-      {/* Team Ground Ring (stays pinned to turf in Battle Bear Flag) */}
+      {/* Team Ground Ring */}
       {teamColor && (
         <group position={[0, 0.1, 0]}>
           <mesh
@@ -987,13 +1126,13 @@ export const BearCharacter = memo(function BearCharacter({
         </group>
       )}
 
-      {/* Floating Elemental Role / Flag Marker (stays upright above rolling/jumping creature) */}
+      {/* Floating Elemental Role / Flag Pole Marker */}
       {roleColor && (
         <group ref={badgeRef} position={[0, badgeBaseY, 0]}>
           {isFlagBear ? (
             <group>
-              <mesh geometry={sharedGeos.flagPoleGeo} material={sharedGeos.flagPoleMat} position={[0, 0.55, 0]} />
-              <mesh ref={flagBannerRef} geometry={sharedGeos.flagClothGeo} position={[0.45, 0.95, 0]}>
+              <mesh geometry={sharedGeos.flagPoleGeo} material={sharedGeos.flagPoleMat} position={[0, 0.7, 0]} />
+              <mesh ref={flagBannerRef} geometry={sharedGeos.flagClothGeo} position={[0.52, 1.25, 0]}>
                 <meshStandardMaterial color={roleColor} emissive={roleColor} emissiveIntensity={0.65} />
               </mesh>
             </group>
@@ -1003,6 +1142,16 @@ export const BearCharacter = memo(function BearCharacter({
             </mesh>
           )}
         </group>
+      )}
+
+      {/* Overhead Team-Colored 2-Line Label: "T# Role" + "#_ • Name" */}
+      {labelMat && (
+        <sprite
+          ref={labelSpriteRef}
+          material={labelMat}
+          position={[0, badgeBaseY + (isFlagBear ? 2.2 : 1.35), 0]}
+          scale={[5.6, 1.58, 1]}
+        />
       )}
     </group>
   );

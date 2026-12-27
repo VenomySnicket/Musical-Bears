@@ -17,9 +17,26 @@ import type {
 import { LEGACY_ONLY_MATERIALS } from '../types';
 import { BBF_DEFAULT_SCALE_TIER } from './bbfEngine';
 import {
+  getPlayerQuarterRecord,
+  recordBbfMatchResult,
+  type BbfQuarterRecord,
+} from './bbfRecords';
+import {
+  getAdventureStageInfo,
+  isMilestoneBeforeInBetween,
+  loadMusicalAdminConfig,
+  saveMusicalAdminConfig,
+  type MusicalAdminConfig,
+} from './musicalAdventure';
+import {
+  loadSiweSession,
+  saveSiweSession,
+  type SiweSession,
+} from './web3Siwe';
+import {
+  canRemoveBlock,
   coordKey,
   getCubivoreGait,
-  getLevelConfig,
   isAdjacentCoord,
   isWithinGridBounds,
   MAX_BODY_BLOCKS,
@@ -37,6 +54,7 @@ export const CATALOG = {
   slugs: catalogData.slugs,
 };
 
+// Sprawling multi-zone adventure layout across the expanded tundra
 const INITIAL_ZONES: SongZone[] = [
   {
     id: 'puzzle-tundra-theme',
@@ -45,8 +63,8 @@ const INITIAL_ZONES: SongZone[] = [
     bpm: 96,
     genre: 'Pilot Musical Theme',
     color: '#38bdf8',
-    position: [-14, 0, -6],
-    radius: 13,
+    position: [-32, 0, -18],
+    radius: 17,
     notes: ['C4', 'E4', 'G4', 'A4', 'G4', 'E4', 'D4', 'E4'],
     collected: false,
     shardCount: 0,
@@ -59,8 +77,8 @@ const INITIAL_ZONES: SongZone[] = [
     bpm: 112,
     genre: 'Sepia Groove / Musical',
     color: '#f59e0b',
-    position: [13, 0, -4],
-    radius: 13,
+    position: [34, 0, -14],
+    radius: 17,
     notes: ['D4', 'F4', 'A4', 'C5', 'A4', 'F4', 'G4', 'A4'],
     collected: false,
     shardCount: 0,
@@ -73,8 +91,8 @@ const INITIAL_ZONES: SongZone[] = [
     bpm: 108,
     genre: 'Hip-Hop / Swamp Groove',
     color: '#22c55e',
-    position: [0, 0, -24],
-    radius: 14,
+    position: [0, 0, -56],
+    radius: 18,
     notes: ['E4', 'G4', 'B4', 'D5', 'B4', 'A4', 'G4', 'E4'],
     collected: false,
     shardCount: 0,
@@ -82,11 +100,41 @@ const INITIAL_ZONES: SongZone[] = [
   },
 ];
 
-// Pick default bear: prefer #18 Phillip or #1 Here First or first legacy bear
+// Starter bear: prefer #25 / #18 or first regular bear
 const defaultBear =
   CATALOG.bears.find((b) => b.num === 18) ||
-  CATALOG.bears.find((b) => b.isLegacy) ||
+  CATALOG.bears.find((b) => !b.isLegacy) ||
   CATALOG.bears[0];
+
+const UNLOCKED_BEARS_STORAGE_KEY = 'musical_bears_unlocked_nums_v1';
+
+function loadUnlockedBearNums(): number[] {
+  try {
+    const raw = window.localStorage.getItem(UNLOCKED_BEARS_STORAGE_KEY);
+    if (!raw) return [defaultBear.num];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return Array.from(new Set([defaultBear.num, ...parsed.map(Number).filter((n) => !Number.isNaN(n))]));
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return [defaultBear.num];
+}
+
+function saveUnlockedBearNums(nums: number[]): void {
+  try {
+    window.localStorage.setItem(UNLOCKED_BEARS_STORAGE_KEY, JSON.stringify(nums));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function getBearForAdventureNumber(bearNum: number): CatalogItem {
+  const exact = CATALOG.bears.find((b) => b.num === bearNum);
+  if (exact) return exact;
+  return CATALOG.bears[(Math.max(1, bearNum) - 1) % CATALOG.bears.length];
+}
 
 export interface ColorSplatter {
   id: number;
@@ -100,6 +148,16 @@ export interface ColorSplatter {
 interface GameState {
   mode: GameMode;
   setMode: (mode: GameMode) => void;
+
+  // Web3 SIWE Authentication & Ownership Gate
+  siweSession: SiweSession | null;
+  gateDismissed: boolean;
+  setGateDismissed: (v: boolean) => void;
+  applySiweSession: (session: SiweSession) => void;
+  signOutSiwe: () => void;
+  unlockedBearNums: number[];
+  unlockBearNum: (num: number) => void;
+  isBearUnlocked: (bear: CatalogItem) => boolean;
 
   // Selected core bear, Cubivore multi-bear body & cube customization
   selectedBear: CatalogItem;
@@ -118,13 +176,29 @@ interface GameState {
   setBodyBlockBear: (id: string, bear: CatalogItem) => void;
   setBodyBlockMaterial: (id: string, material: CubeMaterial) => void;
   applyBodyBlueprint: (blueprintId: string) => void;
+
+  // Musical Adventure Progression (Sections 1..N, Boss every 10th Bear, In-Between Realm after 27/53/80)
+  adventureBearNum: number;
+  inBetweenRealm: boolean;
   tundraLevel: number;
   levelCleared: boolean;
   showEvolution: boolean;
   setShowEvolution: (v: boolean) => void;
+  advanceAdventureSection: () => void;
+  jumpToAdventureStage: (bearNum: number, inBetween?: boolean) => void;
   advanceTundraLevel: () => void;
 
-  // Battle Bear Flag ranked/custom obstacles & camera zoom
+  // Holographic YouTube Player & Admin Config
+  hologramOpen: boolean;
+  setHologramOpen: (v: boolean) => void;
+  hologramMinimized: boolean;
+  setHologramMinimized: (v: boolean) => void;
+  hologramLoop: boolean;
+  setHologramLoop: (v: boolean) => void;
+  adminConfig: MusicalAdminConfig;
+  updateAdminConfig: (cfg: MusicalAdminConfig) => void;
+
+  // Battle Bear Flag ranked/unranked, obstacles, camera & quarterly records
   bbfRanked: boolean;
   setBbfRanked: (v: boolean) => void;
   bbfCameraView: BbfCameraView;
@@ -133,7 +207,7 @@ interface GameState {
   addBbfObstacle: (obs: Omit<BbfObstacle, 'id'>) => void;
   clearBbfObstacles: () => void;
 
-  // Ownership / wallet status (read-only Ethereum address check)
+  // Legacy ownership display fields synced from SIWE
   connectedWallet: string;
   ownedBearIds: string[];
   ownedShirleyIds: string[];
@@ -156,11 +230,12 @@ interface GameState {
   gateUnlocked: boolean;
   pressEchoPillar: (index: number) => 'wrong' | 'hit' | 'unlocked';
 
-  // Tundra gameplay
+  // Tundra gameplay & Shirley 5-hit body block loss
   lmoPickupsCollected: number;
   collectLmoPickup: (scaleDelta: number) => void;
   shirleysBonked: number;
-  bonkShirley: () => void;
+  shirleyHitCount: number; // 0..4 -> 5th hit knocks a bear off your body!
+  bonkShirley: (isLegacy?: boolean) => void;
   toast: string | null;
   setToast: (msg: string | null) => void;
 
@@ -168,7 +243,7 @@ interface GameState {
   splatters: ColorSplatter[];
   addSplatter: (x: number, z: number, color: string, radius?: number) => void;
 
-  // BBF 4-Team Official Rules (The Paw: A+B vs The Claw: C+D) & Pre-Match Lobby
+  // BBF 4-Team Official Rules (The Paw: T1+T2 vs The Claw: T3+T4) & Pre-Match Lobby
   bbfMatchPhase: BbfMatchPhase;
   setBbfMatchPhase: (p: BbfMatchPhase) => void;
   bbfMatchId: number;
@@ -178,6 +253,8 @@ interface GameState {
   setBbfRoleLocked: (v: boolean) => void;
   bbfCountdown: number;
   setBbfCountdown: (n: number) => void;
+  bbfMatchElapsedSec: number;
+  setBbfMatchElapsedSec: (sec: number) => void;
   startBbfMatch: () => void;
   returnToBbfLobby: () => void;
   bbfScore: [number, number, number, number];
@@ -193,12 +270,16 @@ interface GameState {
   bbfPlayerPeakTier: number;
   bbfPlayerTags: number;
   bbfPlayerResets: number;
+  bbfPlayerSacrifices: number;
   bbfPlayerBurnLeft: number;
+  bbfPlayerStatusText: string;
   setBbfPlayerTelemetry: (
     scaleTier: number,
     tags: number,
     resets: number,
-    burnLeft: number
+    sacrifices: number,
+    burnLeft: number,
+    statusText: string
   ) => void;
   bbfUnionStatus: { pawFlagsIn: number; clawFlagsIn: number };
   setBbfUnionStatus: (pawFlagsIn: number, clawFlagsIn: number) => void;
@@ -210,10 +291,12 @@ interface GameState {
   setBbfWinner: (t: null | BbfTeamId) => void;
   bbfTheme: 'turf' | 'ice' | 'clay' | 'neon';
   setBbfTheme: (t: 'turf' | 'ice' | 'clay' | 'neon') => void;
+  bbfQuarterRecord: BbfQuarterRecord;
+  saveBbfMatchToQuarterRecord: (won: boolean, teamScore: number, flagUnion: boolean) => void;
 
-  // Puzzle Tundra Biome, Boss Battle & Level Builder
-  tundraBiome: 'aurora' | 'sepia' | 'swamp' | 'afterparty';
-  setTundraBiome: (b: 'aurora' | 'sepia' | 'swamp' | 'afterparty') => void;
+  // Puzzle Tundra Biome, Boss Fight/Puzzle & Level Builder
+  tundraBiome: 'aurora' | 'sepia' | 'swamp' | 'afterparty' | 'negative';
+  setTundraBiome: (b: 'aurora' | 'sepia' | 'swamp' | 'afterparty' | 'negative') => void;
   bossHp: number;
   bossMaxHp: number;
   bossDefeated: boolean;
@@ -234,11 +317,17 @@ interface GameState {
   setShowJukebox: (v: boolean) => void;
   showBuilder: boolean;
   setShowBuilder: (v: boolean) => void;
+  showAdmin: boolean;
+  setShowAdmin: (v: boolean) => void;
 }
 
 let splatterSeq = 1;
 let killFeedSeq = 1;
 let toastTimer: number | null = null;
+
+const initialSiwe = loadSiweSession();
+const initialUnlocked = loadUnlockedBearNums();
+const initialAdmin = loadMusicalAdminConfig();
 
 export const useGameStore = create<GameState>((set, get) => ({
   mode: 'tundra',
@@ -250,8 +339,66 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
+  // SIWE Web3 Authentication & Ownership Gate
+  siweSession: initialSiwe,
+  gateDismissed: Boolean(initialSiwe),
+  setGateDismissed: (gateDismissed) => set({ gateDismissed }),
+  applySiweSession: (session) => {
+    const ownedBears =
+      session.verifiedBearsCount > 0 ? CATALOG.bears.map((b) => b.id) : [];
+    const ownedShirleys =
+      session.verifiedShirleysCount > 0
+        ? CATALOG.shirleys.slice(0, session.verifiedShirleysCount).map((s) => s.id)
+        : [];
+    const qRec = getPlayerQuarterRecord(session.address);
+    set({
+      siweSession: session,
+      gateDismissed: true,
+      connectedWallet: session.address,
+      ownedBearIds: ownedBears,
+      ownedShirleyIds: ownedShirleys,
+      ownedLmoCount: session.verifiedLmoCount,
+      bbfQuarterRecord: qRec,
+    });
+    get().setToast(
+      `SIWE Verified · ${session.verifiedBearsCount} Bear(s), ${session.verifiedShirleysCount} Shirley(s), ${session.verifiedLmoCount} LMO`
+    );
+  },
+  signOutSiwe: () => {
+    saveSiweSession(null);
+    set({
+      siweSession: null,
+      connectedWallet: '',
+      ownedBearIds: [],
+      ownedShirleyIds: [],
+      ownedLmoCount: 0,
+      bbfQuarterRecord: getPlayerQuarterRecord('guest'),
+    });
+    get().setToast('Signed out of Ethereum session.');
+  },
+  unlockedBearNums: initialUnlocked,
+  unlockBearNum: (num) => {
+    const prev = get().unlockedBearNums;
+    if (prev.includes(num)) return;
+    const next = [...prev, num];
+    saveUnlockedBearNums(next);
+    set({ unlockedBearNums: next });
+  },
+  isBearUnlocked: (bear) => {
+    const s = get();
+    if (bear.num === defaultBear.num) return true;
+    if (s.unlockedBearNums.includes(bear.num)) return true;
+    if (s.ownedBearIds.includes(bear.id)) return true;
+    if (s.siweSession && s.siweSession.verifiedBearsCount > 0) return true;
+    return false;
+  },
+
   selectedBear: defaultBear,
   selectBear: (bear) => {
+    if (!get().isBearUnlocked(bear)) {
+      get().setToast(`Locked: Verify ownership via SIWE or defeat Level Boss #${bear.num} to unlock!`);
+      return;
+    }
     const currentMat = get().cubeMaterial;
     const resetMat = !bear.isLegacy && LEGACY_ONLY_MATERIALS.includes(currentMat) ? 'auto' : currentMat;
     const nextBlocks = get().bodyBlocks.map((b) =>
@@ -283,22 +430,26 @@ export const useGameStore = create<GameState>((set, get) => ({
   bodyBlocks: [{ id: 'core', coord: [0, 0, 0], parentId: null, bear: defaultBear, material: 'auto' }],
   attachBlockAt: (coord, parentId, bear, material) => {
     const prev = get().bodyBlocks;
+    if (!get().isBearUnlocked(bear)) {
+      get().setToast(`Locked: Defeat Boss #${bear.num} or verify via SIWE to attach this bear.`);
+      return null;
+    }
     if (prev.length >= MAX_BODY_BLOCKS) {
-      get().setToast(`Body is full (${MAX_BODY_BLOCKS}/${MAX_BODY_BLOCKS} blocks)! Detach a block first.`);
+      get().setToast(`Body is full (${MAX_BODY_BLOCKS}/${MAX_BODY_BLOCKS} blocks). Detach a block first.`);
       return null;
     }
     if (!isWithinGridBounds(coord)) {
-      get().setToast('That position is outside the 3D skeleton bounds.');
+      get().setToast('Position is outside body attachment limits.');
       return null;
     }
     const key = coordKey(coord);
     if (prev.some((b) => coordKey(b.coord) === key)) {
-      get().setToast('A Bear Block is already attached at that grid coordinate.');
+      get().setToast('A Bear Block is already attached there.');
       return null;
     }
     const parent = prev.find((b) => b.id === parentId) ?? prev.find((b) => isAdjacentCoord(b.coord, coord));
     if (!parent || !isAdjacentCoord(parent.coord, coord)) {
-      get().setToast('New Bear Blocks must attach directly to an existing block face.');
+      get().setToast('New Bear Blocks must attach to an existing block face.');
       return null;
     }
     let chosenMat: CubeMaterial = material ?? (bear.isLegacy ? 'gold' : 'wood');
@@ -312,14 +463,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     ];
     const gait = getCubivoreGait(nextBlocks);
     set({ bodyBlocks: nextBlocks });
-    get().setToast(`Attached ${bear.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}!`);
+    get().setToast(`Attached ${bear.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}`);
     return newId;
   },
   removeBodyBlock: (id) => {
     if (id === 'core') return false;
     const nextBlocks = removeBlockAndReparent(get().bodyBlocks, id);
     if (!nextBlocks) {
-      get().setToast('Cannot detach that block — it bridges other attached bears! Detach outer limbs first.');
+      get().setToast('Detach outer limb blocks first so your body stays connected.');
       return false;
     }
     const gait = getCubivoreGait(nextBlocks);
@@ -328,6 +479,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     return true;
   },
   setBodyBlockBear: (id, bear) => {
+    if (!get().isBearUnlocked(bear)) {
+      get().setToast(`Locked: Verify via SIWE or defeat Boss #${bear.num} to unlock.`);
+      return;
+    }
     const prev = get().bodyBlocks;
     const target = prev.find((b) => b.id === id);
     if (!target) return;
@@ -341,7 +496,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     } else {
       set({ bodyBlocks: nextBlocks });
     }
-    get().setToast(`Swapped block to ${bear.name}`);
+    get().setToast(`Assigned ${bear.name}`);
   },
   setBodyBlockMaterial: (id, material) => {
     const target = get().bodyBlocks.find((b) => b.id === id);
@@ -364,13 +519,14 @@ export const useGameStore = create<GameState>((set, get) => ({
     const coreMat = get().cubeMaterial;
     const regularMats: CubeMaterial[] = ['wood', 'metal', 'elemental', 'water', 'gloss', 'auto'];
     const legacyMats: CubeMaterial[] = ['gold', 'silver', 'gemstone', 'nebula', 'watercolor'];
-    const otherBears = CATALOG.bears.filter((b) => b.id !== coreBear.id);
+    const unlockedPool = CATALOG.bears.filter((b) => get().isBearUnlocked(b));
+    const pool = unlockedPool.length > 0 ? unlockedPool : [coreBear];
 
     const nextBlocks: CubivoreBlock[] = bp.nodes.map((node, idx) => {
       if (node.id === 'core') {
         return { id: 'core', coord: node.coord, parentId: null, bear: coreBear, material: coreMat };
       }
-      const bear = otherBears[(idx * 3) % otherBears.length] ?? coreBear;
+      const bear = pool[idx % pool.length] ?? coreBear;
       const mat: CubeMaterial = bear.isLegacy
         ? legacyMats[idx % legacyMats.length]
         : regularMats[idx % regularMats.length];
@@ -379,32 +535,99 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const gait = getCubivoreGait(nextBlocks);
     set({ bodyBlocks: nextBlocks });
-    get().setToast(`Morphed into ${bp.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}!`);
+    get().setToast(`Morphed into ${bp.name} (${nextBlocks.length}/${MAX_BODY_BLOCKS}) → ${gait.name}`);
   },
+
+  // Musical Adventure Progression
+  adventureBearNum: 1,
+  inBetweenRealm: false,
   tundraLevel: 1,
   levelCleared: false,
   showEvolution: false,
   setShowEvolution: (showEvolution) => set({ showEvolution }),
-  advanceTundraLevel: () => {
-    const nextLevel = get().tundraLevel + 1;
-    const cfg = getLevelConfig(nextLevel);
-    const canGrow = get().bodyBlocks.length < MAX_BODY_BLOCKS;
+  advanceAdventureSection: () => {
+    const s = get();
+    const curBear = s.adventureBearNum;
+    const wasInBetween = s.inBetweenRealm;
+
+    let nextBear = curBear;
+    let nextInBetween = false;
+
+    // Exact 27 -> episode.000 -> 28, 53 -> episode.-001 -> 54, 80 -> episode.-002 -> 81 cadence!
+    if (!wasInBetween && isMilestoneBeforeInBetween(curBear)) {
+      nextBear = curBear;
+      nextInBetween = true;
+    } else {
+      nextBear = curBear + 1;
+      nextInBetween = false;
+    }
+
+    const stage = getAdventureStageInfo(nextBear, nextInBetween, s.adminConfig);
+    const bossTargetHp = stage.isInBetweenRealm ? 4 + stage.levelNumber : Math.min(7, 2 + stage.levelNumber);
+    const canGrow = s.bodyBlocks.length < MAX_BODY_BLOCKS;
+
     set({
-      tundraLevel: nextLevel,
-      tundraBiome: cfg.biome,
+      adventureBearNum: nextBear,
+      inBetweenRealm: nextInBetween,
+      tundraLevel: stage.levelNumber,
+      tundraBiome: stage.biome,
       levelCleared: false,
       echoProgress: 0,
       gateUnlocked: false,
-      bossHp: 3,
+      bossHp: bossTargetHp,
+      bossMaxHp: bossTargetHp,
       bossDefeated: false,
       zones: INITIAL_ZONES.map((z) => ({ ...z, shardCount: 0, collected: false })),
-      showEvolution: canGrow,
+      hologramOpen: true,
+      hologramMinimized: false,
+      hologramLoop: stage.isBossStage || stage.isInBetweenRealm,
+      showEvolution: canGrow && (curBear % 10 === 0 || wasInBetween),
     });
-    get().setToast(
-      canGrow
-        ? `Entered ${cfg.name}! Attach Bear #${get().bodyBlocks.length + 1} anywhere on your skeleton!`
-        : `Entered ${cfg.name}! Full ${MAX_BODY_BLOCKS}-Block Apex Colossus ready!`
-    );
+
+    if (stage.isInBetweenRealm && stage.episode) {
+      get().setToast(`Entered THE IN-BETWEEN REALM — ${stage.episode.title}!`);
+    } else if (stage.isBossStage) {
+      get().setToast(`BOSS SECTION: Bear #${nextBear} (${stage.bossKind === 'fashion' ? 'Fashion Design' : 'Musical'} Showdown)!`);
+    } else {
+      get().setToast(`Level ${stage.levelNumber} · Section ${stage.sectionInLevel} — Short #${nextBear} Unlocked!`);
+    }
+  },
+  jumpToAdventureStage: (bearNum, inBetween = false) => {
+    const s = get();
+    const safeNum = Math.max(1, Math.min(100, Math.floor(bearNum)));
+    const stage = getAdventureStageInfo(safeNum, inBetween, s.adminConfig);
+    const bossTargetHp = stage.isInBetweenRealm ? 4 + stage.levelNumber : Math.min(7, 2 + stage.levelNumber);
+    set({
+      adventureBearNum: safeNum,
+      inBetweenRealm: stage.isInBetweenRealm,
+      tundraLevel: stage.levelNumber,
+      tundraBiome: stage.biome,
+      levelCleared: false,
+      echoProgress: 0,
+      gateUnlocked: false,
+      bossHp: bossTargetHp,
+      bossMaxHp: bossTargetHp,
+      bossDefeated: false,
+      zones: INITIAL_ZONES.map((z) => ({ ...z, shardCount: 0, collected: false })),
+      hologramOpen: true,
+      hologramMinimized: false,
+      hologramLoop: stage.isBossStage || stage.isInBetweenRealm,
+    });
+  },
+  advanceTundraLevel: () => get().advanceAdventureSection(),
+
+  // Holographic YouTube Player & Admin Config
+  hologramOpen: false,
+  setHologramOpen: (hologramOpen) => set({ hologramOpen }),
+  hologramMinimized: false,
+  setHologramMinimized: (hologramMinimized) => set({ hologramMinimized }),
+  hologramLoop: false,
+  setHologramLoop: (hologramLoop) => set({ hologramLoop }),
+  adminConfig: initialAdmin,
+  updateAdminConfig: (adminConfig) => {
+    saveMusicalAdminConfig(adminConfig);
+    set({ adminConfig });
+    get().setToast('Playlist & Admin configuration saved.');
   },
 
   bbfRanked: true,
@@ -416,11 +639,11 @@ export const useGameStore = create<GameState>((set, get) => ({
   bbfCameraView: 'wide',
   setBbfCameraView: (bbfCameraView) => set({ bbfCameraView }),
   bbfObstacles: [
-    { id: 'obs-1', kind: 'pillar', x: -42, z: 34, color: '#38bdf8' },
-    { id: 'obs-2', kind: 'bounce', x: 42, z: -34, color: '#22c55e' },
-    { id: 'obs-3', kind: 'wall', x: -56, z: -40, color: '#f59e0b' },
-    { id: 'obs-4', kind: 'bounce', x: -48, z: 54, color: '#38bdf8' },
-    { id: 'obs-5', kind: 'pillar', x: 56, z: 40, color: '#e879f9' },
+    { id: 'obs-1', kind: 'pillar', x: -50, z: 40, color: '#38bdf8' },
+    { id: 'obs-2', kind: 'bounce', x: 50, z: -40, color: '#22c55e' },
+    { id: 'obs-3', kind: 'wall', x: -66, z: -48, color: '#f59e0b' },
+    { id: 'obs-4', kind: 'bounce', x: -58, z: 64, color: '#38bdf8' },
+    { id: 'obs-5', kind: 'pillar', x: 66, z: 48, color: '#e879f9' },
   ],
   addBbfObstacle: (obs) =>
     set((s) => ({
@@ -428,14 +651,22 @@ export const useGameStore = create<GameState>((set, get) => ({
     })),
   clearBbfObstacles: () => set({ bbfObstacles: [] }),
 
-  connectedWallet: '',
-  ownedBearIds: [],
-  ownedShirleyIds: [],
-  ownedLmoCount: 0,
+  connectedWallet: initialSiwe?.address || '',
+  ownedBearIds: initialSiwe && initialSiwe.verifiedBearsCount > 0 ? CATALOG.bears.map((b) => b.id) : [],
+  ownedShirleyIds:
+    initialSiwe && initialSiwe.verifiedShirleysCount > 0
+      ? CATALOG.shirleys.slice(0, initialSiwe.verifiedShirleysCount).map((s) => s.id)
+      : [],
+  ownedLmoCount: initialSiwe?.verifiedLmoCount || 0,
   setOwnershipResult: (connectedWallet, ownedBearIds, ownedShirleyIds, ownedLmoCount) =>
-    set({ connectedWallet, ownedBearIds, ownedShirleyIds, ownedLmoCount }),
-  clearOwnership: () =>
-    set({ connectedWallet: '', ownedBearIds: [], ownedShirleyIds: [], ownedLmoCount: 0 }),
+    set({
+      connectedWallet,
+      ownedBearIds,
+      ownedShirleyIds,
+      ownedLmoCount,
+      bbfQuarterRecord: getPlayerQuarterRecord(connectedWallet || 'guest'),
+    }),
+  clearOwnership: () => get().signOutSiwe(),
 
   audioUnlocked: false,
   setAudioUnlocked: (audioUnlocked) => set({ audioUnlocked }),
@@ -458,7 +689,7 @@ export const useGameStore = create<GameState>((set, get) => ({
           ? [...s.unlockedSongs, zoneId]
           : s.unlockedSongs;
       if (updated?.collected && !s.unlockedSongs.includes(zoneId)) {
-        get().setToast(`Unlocked Song: ${updated.title}! Open Jukebox to replay.`);
+        get().setToast(`Unlocked Song: ${updated.title}!`);
       }
       return { zones, unlockedSongs };
     }),
@@ -467,13 +698,17 @@ export const useGameStore = create<GameState>((set, get) => ({
   echoProgress: 0,
   gateUnlocked: false,
   pressEchoPillar: (index) => {
-    const { echoSequence, echoProgress, gateUnlocked } = get();
+    const { echoSequence, echoProgress, gateUnlocked, adventureBearNum, inBetweenRealm } = get();
     if (gateUnlocked) return 'unlocked';
     if (echoSequence[echoProgress] === index) {
       const next = echoProgress + 1;
       if (next >= echoSequence.length) {
         set({ echoProgress: next, gateUnlocked: true, levelCleared: true });
-        get().setToast('Echo Lock solved! Enter the Aurora Portal to Level Up & attach a new Bear!');
+        get().setToast(
+          inBetweenRealm
+            ? 'In-Between Puzzle solved! Enter the Portal to return to normal reality!'
+            : `Section #${adventureBearNum} Echo Lock solved! Enter the Aurora Portal to unlock the next Short!`
+        );
         return 'unlocked';
       }
       set({ echoProgress: next });
@@ -488,17 +723,49 @@ export const useGameStore = create<GameState>((set, get) => ({
     const s = get();
     s.setCubeScale(s.cubeScale + scaleDelta);
     set({ lmoPickupsCollected: s.lmoPickupsCollected + 1 });
-    s.setToast('LMO Ownership Find! Bear cube size morphed!');
+    s.setToast('LMO Ownership Find! Cube size shifted.');
   },
   shirleysBonked: 0,
-  bonkShirley: () => {
-    const owned = get().ownedShirleyIds.length > 0;
-    set((s) => ({ shirleysBonked: s.shirleysBonked + 1 }));
-    get().setToast(
-      owned
-        ? 'Bonked a Shirley! (Wait... you OWN Shirleys—she laughed and tossed confetti!)'
-        : 'Bonked a Shirley! She yelled "SHIRLEY, THOUGH?!" and bounced away!'
-    );
+  shirleyHitCount: 0,
+  bonkShirley: (isLegacy = false) => {
+    const s = get();
+    const nextHits = s.shirleyHitCount + 1;
+    const totalBonks = s.shirleysBonked + 1;
+
+    if (nextHits >= 5) {
+      // After 5 Shirley hits, player loses an outer bear block off their body!
+      let lostBearName: string | null = null;
+      let nextBody = s.bodyBlocks;
+      if (s.bodyBlocks.length > 1) {
+        const removable = [...s.bodyBlocks]
+          .reverse()
+          .find((blk) => blk.id !== 'core' && canRemoveBlock(s.bodyBlocks, blk.id));
+        if (removable) {
+          const trimmed = removeBlockAndReparent(s.bodyBlocks, removable.id);
+          if (trimmed) {
+            nextBody = trimmed;
+            lostBearName = removable.bear.name;
+          }
+        }
+      }
+      set({
+        shirleysBonked: totalBonks,
+        shirleyHitCount: 0,
+        bodyBlocks: nextBody,
+      });
+      get().setToast(
+        lostBearName
+          ? `5 SHIRLEY HITS! Lost ${lostBearName} off your body! (${nextBody.length}/${MAX_BODY_BLOCKS})`
+          : '5 SHIRLEY HITS! Knocked back by Shirleys!'
+      );
+    } else {
+      set({ shirleysBonked: totalBonks, shirleyHitCount: nextHits });
+      get().setToast(
+        isLegacy
+          ? `LEGACY SHIRLEY STRIKE! (${nextHits}/5 — Hide inside a Musical Zone to vanish!)`
+          : `Shirley hit! (${nextHits}/5 — Lose a bear at 5 hits!)`
+      );
+    }
   },
 
   toast: null,
@@ -506,7 +773,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     set({ toast: msg });
     if (msg) {
-      toastTimer = window.setTimeout(() => set({ toast: null }), 3400);
+      toastTimer = window.setTimeout(() => set({ toast: null }), 3600);
     }
   },
 
@@ -527,11 +794,14 @@ export const useGameStore = create<GameState>((set, get) => ({
   setBbfRoleLocked: (bbfRoleLocked) => set({ bbfRoleLocked }),
   bbfCountdown: 0,
   setBbfCountdown: (bbfCountdown) => set({ bbfCountdown }),
+  bbfMatchElapsedSec: 0,
+  setBbfMatchElapsedSec: (bbfMatchElapsedSec) => set({ bbfMatchElapsedSec }),
   startBbfMatch: () =>
     set((s) => ({
       bbfMatchPhase: 'countdown',
       bbfMatchId: s.bbfMatchId + 1,
       bbfCountdown: 3,
+      bbfMatchElapsedSec: 0,
       bbfScore: [0, 0, 0, 0],
       bbfAllianceUnion: null,
       bbfWinner: null,
@@ -539,7 +809,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       bbfPlayerPeakTier: BBF_DEFAULT_SCALE_TIER,
       bbfPlayerTags: 0,
       bbfPlayerResets: 0,
+      bbfPlayerSacrifices: 0,
       bbfPlayerBurnLeft: 0,
+      bbfPlayerStatusText: '',
       bbfUnionStatus: { pawFlagsIn: 0, clawFlagsIn: 0 },
       bbfKillFeed: [],
       splatters: [],
@@ -571,8 +843,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   bbfPlayerPeakTier: BBF_DEFAULT_SCALE_TIER,
   bbfPlayerTags: 0,
   bbfPlayerResets: 0,
+  bbfPlayerSacrifices: 0,
   bbfPlayerBurnLeft: 0,
-  setBbfPlayerTelemetry: (scaleTier, tags, resets, burnLeft) =>
+  bbfPlayerStatusText: '',
+  setBbfPlayerTelemetry: (scaleTier, tags, resets, sacrifices, burnLeft, statusText) =>
     set((s) => {
       const peak = Math.max(s.bbfPlayerPeakTier, scaleTier);
       if (
@@ -580,7 +854,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         s.bbfPlayerPeakTier === peak &&
         s.bbfPlayerTags === tags &&
         s.bbfPlayerResets === resets &&
-        Math.abs(s.bbfPlayerBurnLeft - burnLeft) < 0.08
+        s.bbfPlayerSacrifices === sacrifices &&
+        Math.abs(s.bbfPlayerBurnLeft - burnLeft) < 0.08 &&
+        s.bbfPlayerStatusText === statusText
       ) {
         return s;
       }
@@ -589,7 +865,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         bbfPlayerPeakTier: peak,
         bbfPlayerTags: tags,
         bbfPlayerResets: resets,
+        bbfPlayerSacrifices: sacrifices,
         bbfPlayerBurnLeft: burnLeft,
+        bbfPlayerStatusText: statusText,
       };
     }),
   bbfUnionStatus: { pawFlagsIn: 0, clawFlagsIn: 0 },
@@ -613,6 +891,22 @@ export const useGameStore = create<GameState>((set, get) => ({
   setBbfWinner: (bbfWinner) => set({ bbfWinner }),
   bbfTheme: 'turf',
   setBbfTheme: (bbfTheme) => set({ bbfTheme }),
+  bbfQuarterRecord: getPlayerQuarterRecord(initialSiwe?.address || 'guest'),
+  saveBbfMatchToQuarterRecord: (won, teamScore, flagUnion) => {
+    const s = get();
+    const rec = recordBbfMatchResult({
+      playerKey: s.siweSession?.address || s.connectedWallet || 'guest',
+      ranked: s.bbfRanked,
+      won,
+      teamScore,
+      tags: s.bbfPlayerTags,
+      resets: s.bbfPlayerResets,
+      sacrifices: s.bbfPlayerSacrifices,
+      flagUnion,
+      peakScaleTier: s.bbfPlayerPeakTier,
+    });
+    set({ bbfQuarterRecord: rec });
+  },
 
   tundraBiome: 'aurora',
   setTundraBiome: (tundraBiome) => set({ tundraBiome }),
@@ -620,18 +914,24 @@ export const useGameStore = create<GameState>((set, get) => ({
   bossMaxHp: 3,
   bossDefeated: false,
   hitBoss: () => {
-    const { bossHp, bossDefeated } = get();
+    const { bossHp, bossDefeated, adventureBearNum, inBetweenRealm } = get();
     if (bossDefeated) return;
     const next = Math.max(0, bossHp - 1);
     if (next === 0) {
+      const bossBear = getBearForAdventureNumber(adventureBearNum);
+      get().unlockBearNum(bossBear.num);
       set({ bossHp: 0, bossDefeated: true, levelCleared: true, gateUnlocked: true });
-      get().setToast('Phillip, the Bear defeated! Aurora Portal open — Level Up & attach a new Bear!');
+      get().setToast(
+        inBetweenRealm
+          ? `IN-BETWEEN BOSS DEFEATED! Unlocked ${bossBear.name} — enter the Portal!`
+          : `BOSS DEFEATED! Unlocked ${bossBear.name} for your Bear Locker & Body!`
+      );
     } else {
       set({ bossHp: next });
-      get().setToast(`BOSS HIT! ${next} core(s) left!`);
+      get().setToast(`BOSS PHASE CLEARED! ${next} round(s) remaining!`);
     }
   },
-  resetBoss: () => set({ bossHp: 3, bossDefeated: false }),
+  resetBoss: () => set((s) => ({ bossHp: s.bossMaxHp, bossDefeated: false })),
 
   customProps: [],
   addCustomProp: (prop) =>
@@ -673,15 +973,15 @@ export const useGameStore = create<GameState>((set, get) => ({
           }))
         : [];
       set({
-        tundraBiome: (['aurora', 'sepia', 'swamp', 'afterparty'].includes(parsed.b) ? parsed.b : 'aurora'),
+        tundraBiome: (['aurora', 'sepia', 'swamp', 'afterparty', 'negative'].includes(parsed.b) ? parsed.b : 'aurora'),
         bbfTheme: (['turf', 'ice', 'clay', 'neon'].includes(parsed.f) ? parsed.f : 'turf'),
         customProps: nextProps,
         bbfObstacles: nextObs,
       });
-      get().setToast(`Loaded Level Code! ${nextProps.length} Tundra props & ${nextObs.length} Field obstacles.`);
+      get().setToast(`Loaded Level Code (${nextProps.length} props, ${nextObs.length} obstacles).`);
       return true;
     } catch {
-      get().setToast('Invalid Level Code — check that it starts with MB-.');
+      get().setToast('Invalid Level Code — must start with MB-.');
       return false;
     }
   },
@@ -694,4 +994,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   setShowJukebox: (showJukebox) => set({ showJukebox }),
   showBuilder: false,
   setShowBuilder: (showBuilder) => set({ showBuilder }),
+  showAdmin: false,
+  setShowAdmin: (showAdmin) => set({ showAdmin }),
 }));
