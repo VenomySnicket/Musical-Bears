@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Compass, Plus, Save, Settings, Sparkles, Trash2, Tv, X } from 'lucide-react';
+import { Compass, Plus, RefreshCw, Save, Settings, Sparkles, Trash2, Tv, X } from 'lucide-react';
 import { useGameStore } from '../../lib/store';
 import { OFFICIAL_YOUTUBE_PLAYLIST_ID, type YouTubeTrackVersion } from '../../lib/musicalAdventure';
+import { fishLiveYouTubePlaylist, getActivePlaylistManifest } from '../../lib/youtubePlaylistFetcher';
 import type { ContentEdition } from '../../types';
 
 export function AdminModal() {
@@ -12,6 +13,7 @@ export function AdminModal() {
   const adventureBearNum = useGameStore((s) => s.adventureBearNum);
   const inBetweenRealm = useGameStore((s) => s.inBetweenRealm);
   const jumpToAdventureStage = useGameStore((s) => s.jumpToAdventureStage);
+  const setToast = useGameStore((s) => s.setToast);
 
   const [playlistId, setPlaylistId] = useState(adminConfig.playlistId);
   const [editionMode, setEditionMode] = useState<ContentEdition>(adminConfig.editionMode);
@@ -21,12 +23,16 @@ export function AdminModal() {
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<'episode.000' | 'episode.-001' | 'episode.-002'>('episode.000');
   const [epVersionLabel, setEpVersionLabel] = useState('Director Cut');
   const [epVideoId, setEpVideoId] = useState('');
+  const [syncing, setSyncing] = useState(false);
+  const [, setSyncTick] = useState(0);
 
   if (!show) return null;
 
+  const manifest = getActivePlaylistManifest(adminConfig.playlistId);
+  const fishedBear = manifest.byBearNumber[String(targetBear)];
   const existingOverride = adminConfig.bearOverrides[targetBear];
   const currentBearVersions: YouTubeTrackVersion[] = existingOverride?.versions ?? [
-    { label: `Playlist Short #${targetBear}`, videoId: '' },
+    { label: fishedBear ? `Fished Short #${targetBear}` : `Upcoming #${targetBear}`, videoId: fishedBear?.videoId || '' },
   ];
 
   const handleSaveGlobal = () => {
@@ -35,6 +41,18 @@ export function AdminModal() {
       playlistId: playlistId.trim() || OFFICIAL_YOUTUBE_PLAYLIST_ID,
       editionMode,
     });
+  };
+
+  const handleSyncPlaylist = async () => {
+    setSyncing(true);
+    try {
+      const targetId = playlistId.trim() || OFFICIAL_YOUTUBE_PLAYLIST_ID;
+      const updated = await fishLiveYouTubePlaylist(targetId);
+      setSyncTick((n) => n + 1);
+      setToast(`Fished ${updated.totalVideos} individual videos from playlist!`);
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const handleAddBearVersion = () => {
@@ -48,7 +66,7 @@ export function AdminModal() {
       bearOverrides: {
         ...adminConfig.bearOverrides,
         [targetBear]: {
-          title: existingOverride?.title || `Musical Bear #${targetBear}`,
+          title: existingOverride?.title || fishedBear?.title || `Musical Bear #${targetBear}`,
           versions: nextVersions,
           activeVersionIndex: nextVersions.length - 1,
         },
@@ -63,7 +81,7 @@ export function AdminModal() {
       bearOverrides: {
         ...adminConfig.bearOverrides,
         [targetBear]: {
-          title: existingOverride?.title || `Musical Bear #${targetBear}`,
+          title: existingOverride?.title || fishedBear?.title || `Musical Bear #${targetBear}`,
           versions: currentBearVersions,
           activeVersionIndex: idx,
         },
@@ -79,7 +97,7 @@ export function AdminModal() {
       bearOverrides: {
         ...adminConfig.bearOverrides,
         [targetBear]: {
-          title: existingOverride?.title || `Musical Bear #${targetBear}`,
+          title: existingOverride?.title || fishedBear?.title || `Musical Bear #${targetBear}`,
           versions: next,
           activeVersionIndex: Math.min(existingOverride?.activeVersionIndex ?? 0, next.length - 1),
         },
@@ -112,7 +130,8 @@ export function AdminModal() {
             <div>
               <h2 className="font-display text-lg font-bold text-white">Musical Adventure Admin</h2>
               <p className="text-[11px] text-slate-300">
-                Manage YouTube Playlist Shorts, Multi-Version Songs, In-Between Episodes &amp; Licensing Zones
+                {manifest.totalVideos} individual videos fished ({Object.keys(manifest.byBearNumber).length} shorts ·{' '}
+                {Object.keys(manifest.episodes).length} long episodes)
               </p>
             </div>
           </div>
@@ -124,8 +143,17 @@ export function AdminModal() {
         <div className="grid gap-4 overflow-y-auto p-5 md:grid-cols-2">
           {/* 1. Playlist & Stage Jump */}
           <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/75 p-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300">
-              <Tv className="h-3.5 w-3.5" /> Official YouTube Playlist &amp; Edition
+            <div className="flex items-center justify-between gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-300">
+              <span className="flex items-center gap-1.5">
+                <Tv className="h-3.5 w-3.5" /> YouTube Playlist &amp; Edition
+              </span>
+              <button
+                disabled={syncing}
+                onClick={handleSyncPlaylist}
+                className="flex items-center gap-1 rounded-md bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/35 disabled:opacity-50"
+              >
+                <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} /> Sync Videos
+              </button>
             </div>
             <div className="space-y-2">
               <input

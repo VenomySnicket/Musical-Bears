@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Fish latest YouTube playlist videos
+        run: node scripts/fish-playlist.mjs
+
       - name: Build production bundle
         run: npm run build
 

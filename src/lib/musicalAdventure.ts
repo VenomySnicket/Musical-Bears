@@ -1,13 +1,15 @@
 import type { ContentEdition } from '../types';
 import { pickBossArchetypeForStage, type BossPuzzleArchetype } from './aiLevelGenerator';
+import { getActivePlaylistManifest } from './youtubePlaylistFetcher';
 
 /** Official Musical Bears YouTube Shorts & Episodes Playlist */
 export const OFFICIAL_YOUTUBE_PLAYLIST_ID = 'PL5OooRaOCv0YR3BvDksBvh7ryg4avQXV9';
 export const PILOT_MUSICAL_VIDEO_ID = 'C3a5XBw_uLM';
+export const EPISODE_NEG001_VIDEO_ID = 'eY0B0qLwnEk';
 
 export interface YouTubeTrackVersion {
   label: string;
-  /** Either a direct 11-char YouTube videoId, or '' to play by playlist index. */
+  /** Individual 11-char YouTube videoId (resolved from fished playlist or admin override). */
   videoId: string;
 }
 
@@ -55,25 +57,25 @@ export const DEFAULT_IN_BETWEEN_EPISODES: InBetweenEpisode[] = [
   {
     id: 'episode.000',
     afterBear: 27,
-    title: 'episode.000 — The In-Between Realm',
-    subtitle: 'Negative Zone · Plays continuously until you conquer the Boss & Puzzle!',
-    versions: [{ label: 'Original Cut (Pilot / Playlist)', videoId: PILOT_MUSICAL_VIDEO_ID }],
+    title: 'episode.000 — Bobbie Olive Ginny (Pilot)',
+    subtitle: 'The In-Between Realm · Plays continuously until you conquer the Boss & Puzzle!',
+    versions: [{ label: 'Ep.000 Official Cut', videoId: PILOT_MUSICAL_VIDEO_ID }],
     activeVersionIndex: 0,
   },
   {
     id: 'episode.-001',
     afterBear: 53,
-    title: 'episode.-001 — The In-Between Realm II',
-    subtitle: 'Negative Zone · 26 Bears past episode.000',
-    versions: [{ label: 'Playlist / Upcoming Upload', videoId: '' }],
+    title: "episode.-001 — Bobbie Olive Ginny (Don't Care Bears)",
+    subtitle: 'The In-Between Realm II · 26 Bears past episode.000',
+    versions: [{ label: 'Ep.-001 Official Cut', videoId: EPISODE_NEG001_VIDEO_ID }],
     activeVersionIndex: 0,
   },
   {
     id: 'episode.-002',
     afterBear: 80,
     title: 'episode.-002 — The In-Between Realm III',
-    subtitle: 'Negative Zone · 27 Bears past episode.-001 (In Production)',
-    versions: [{ label: 'Unassigned Slot', videoId: '' }],
+    subtitle: 'The In-Between Realm III · 27 Bears past episode.-001 (In Production)',
+    versions: [{ label: 'Upcoming Release', videoId: '' }],
     activeVersionIndex: 0,
   },
 ];
@@ -191,32 +193,55 @@ export function getAdventureStageInfo(
   };
 }
 
-/** Builds an autoplaying YouTube embed URL (with loop support for boss fights & In-Between Realm). */
+/**
+ * Resolves the EXACT individual YouTube video ID from Admin overrides or the fished playlist manifest.
+ * Never lazy-loads YouTube's videoseries playlist iframe.
+ */
 export function buildYouTubeEmbedUrl(
   config: MusicalAdminConfig,
   opts: { bearNumber: number; episode?: InBetweenEpisode | null; loop?: boolean; muted?: boolean }
-): { embedUrl: string; watchUrl: string; title: string; versionLabel: string; versions: YouTubeTrackVersion[]; activeIndex: number } {
+): {
+  videoId: string | null;
+  embedUrl: string | null;
+  watchUrl: string;
+  title: string;
+  versionLabel: string;
+  versions: YouTubeTrackVersion[];
+  activeIndex: number;
+} {
   const loop = opts.loop ?? false;
   const muteParam = opts.muted ? '1' : '0';
+  const manifest = getActivePlaylistManifest(config.playlistId);
+
+  const makeDirectEmbed = (vid: string) =>
+    `https://www.youtube.com/embed/${vid}?autoplay=1&mute=${muteParam}&rel=0&modestbranding=1&playsinline=1${
+      loop ? `&loop=1&playlist=${vid}` : ''
+    }`;
 
   if (opts.episode) {
-    const versions = opts.episode.versions.length > 0 ? opts.episode.versions : [{ label: 'Playlist', videoId: '' }];
+    const fishedEp = manifest.episodes[opts.episode.id];
+    const versions =
+      opts.episode.versions.length > 0
+        ? opts.episode.versions
+        : [{ label: opts.episode.id, videoId: fishedEp?.videoId || '' }];
     const activeIndex = Math.min(versions.length - 1, Math.max(0, opts.episode.activeVersionIndex));
     const chosen = versions[activeIndex];
-    if (chosen.videoId) {
-      const vid = chosen.videoId.trim();
+    const resolvedVid = (chosen.videoId || fishedEp?.videoId || '').trim();
+
+    if (resolvedVid) {
       return {
-        embedUrl: `https://www.youtube.com/embed/${vid}?autoplay=1&mute=${muteParam}&rel=0&modestbranding=1${loop ? `&loop=1&playlist=${vid}` : ''}`,
-        watchUrl: `https://www.youtube.com/watch?v=${vid}`,
-        title: opts.episode.title,
+        videoId: resolvedVid,
+        embedUrl: makeDirectEmbed(resolvedVid),
+        watchUrl: `https://www.youtube.com/watch?v=${resolvedVid}`,
+        title: opts.episode.title || fishedEp?.title || opts.episode.id,
         versionLabel: chosen.label,
         versions,
         activeIndex,
       };
     }
-    const idx = Math.max(0, opts.episode.afterBear);
     return {
-      embedUrl: `https://www.youtube.com/embed/videoseries?list=${config.playlistId}&index=${idx}&autoplay=1&mute=${muteParam}&rel=0&modestbranding=1${loop ? '&loop=1' : ''}`,
+      videoId: null,
+      embedUrl: null,
       watchUrl: `https://www.youtube.com/playlist?list=${config.playlistId}`,
       title: opts.episode.title,
       versionLabel: chosen.label,
@@ -225,22 +250,26 @@ export function buildYouTubeEmbedUrl(
     };
   }
 
+  const fishedBear = manifest.byBearNumber[String(opts.bearNumber)];
   const override = config.bearOverrides[opts.bearNumber];
+  const defaultVersion: YouTubeTrackVersion = {
+    label: fishedBear ? `Short #${opts.bearNumber}` : `Upcoming #${opts.bearNumber}`,
+    videoId: fishedBear?.videoId || '',
+  };
   const versions: YouTubeTrackVersion[] =
-    override && override.versions.length > 0
-      ? override.versions
-      : [{ label: `Short #${opts.bearNumber}`, videoId: '' }];
+    override && override.versions.length > 0 ? override.versions : [defaultVersion];
   const activeIndex = override
     ? Math.min(versions.length - 1, Math.max(0, override.activeVersionIndex))
     : 0;
   const chosen = versions[activeIndex];
-  const title = override?.title || `Musical Bear #${opts.bearNumber}`;
+  const resolvedVid = (chosen.videoId || fishedBear?.videoId || '').trim();
+  const title = override?.title || fishedBear?.title || `Musical Bear #${opts.bearNumber}`;
 
-  if (chosen.videoId) {
-    const vid = chosen.videoId.trim();
+  if (resolvedVid) {
     return {
-      embedUrl: `https://www.youtube.com/embed/${vid}?autoplay=1&mute=${muteParam}&rel=0&modestbranding=1${loop ? `&loop=1&playlist=${vid}` : ''}`,
-      watchUrl: `https://www.youtube.com/watch?v=${vid}`,
+      videoId: resolvedVid,
+      embedUrl: makeDirectEmbed(resolvedVid),
+      watchUrl: `https://www.youtube.com/watch?v=${resolvedVid}`,
       title,
       versionLabel: chosen.label,
       versions,
@@ -248,10 +277,9 @@ export function buildYouTubeEmbedUrl(
     };
   }
 
-  // Direct ordered playlist short playback (0-based index = bearNumber - 1)
-  const playlistIdx = Math.max(0, opts.bearNumber - 1);
   return {
-    embedUrl: `https://www.youtube.com/embed/videoseries?list=${config.playlistId}&index=${playlistIdx}&autoplay=1&mute=${muteParam}&rel=0&modestbranding=1${loop ? '&loop=1' : ''}`,
+    videoId: null,
+    embedUrl: null,
     watchUrl: `https://www.youtube.com/playlist?list=${config.playlistId}`,
     title,
     versionLabel: chosen.label,

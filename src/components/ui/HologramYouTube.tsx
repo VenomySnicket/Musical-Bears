@@ -1,6 +1,8 @@
-import { ExternalLink, Maximize2, Minimize2, Repeat, Tv, Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, Maximize2, Minimize2, RefreshCw, Repeat, Tv, Volume2, VolumeX, X } from 'lucide-react';
 import { useGameStore } from '../../lib/store';
 import { buildYouTubeEmbedUrl, getAdventureStageInfo } from '../../lib/musicalAdventure';
+import { fishLiveYouTubePlaylist } from '../../lib/youtubePlaylistFetcher';
 
 export function HologramYouTube() {
   const mode = useGameStore((s) => s.mode);
@@ -16,9 +18,25 @@ export function HologramYouTube() {
   const inBetweenRealm = useGameStore((s) => s.inBetweenRealm);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const updateAdminConfig = useGameStore((s) => s.updateAdminConfig);
+  const setShowAdmin = useGameStore((s) => s.setShowAdmin);
+
+  const [syncRev, setSyncRev] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+
+  // Quietly fish newly added videos from the playlist in the background once per playlistId
+  useEffect(() => {
+    let active = true;
+    fishLiveYouTubePlaylist(adminConfig.playlistId).then(() => {
+      if (active) setSyncRev((r) => r + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [adminConfig.playlistId]);
 
   if (mode !== 'tundra' || !hologramOpen) return null;
 
+  void syncRev;
   const stage = getAdventureStageInfo(adventureBearNum, inBetweenRealm, adminConfig);
   const effectiveLoop = hologramLoop || stage.isBossStage || stage.isInBetweenRealm;
   const track = buildYouTubeEmbedUrl(adminConfig, {
@@ -44,6 +62,16 @@ export function HologramYouTube() {
           [stage.bearNumber]: { ...existing, activeVersionIndex: idx },
         },
       });
+    }
+  };
+
+  const handleManualSync = async () => {
+    setSyncing(true);
+    try {
+      await fishLiveYouTubePlaylist(adminConfig.playlistId);
+      setSyncRev((r) => r + 1);
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -82,7 +110,6 @@ export function HologramYouTube() {
             : 'border-cyan-400/60 bg-slate-950/78'
         }`}
       >
-        {/* Subtle holographic scanline sheen */}
         <div
           className="pointer-events-none absolute inset-0 opacity-20"
           style={{
@@ -161,16 +188,40 @@ export function HologramYouTube() {
           </div>
         </div>
 
-        {/* Embedded YouTube Autoplay Iframe */}
+        {/* Direct Individual Video Autoplay Iframe (never lazy-loads videoseries) */}
         <div className="relative aspect-video w-full bg-black/90">
-          <iframe
-            key={track.embedUrl}
-            src={track.embedUrl}
-            title={track.title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+          {track.embedUrl ? (
+            <iframe
+              key={track.embedUrl}
+              src={track.embedUrl}
+              title={track.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center">
+              <div className="font-mono text-xs font-bold text-amber-300">{track.title}</div>
+              <p className="text-[11px] text-slate-300">
+                Not yet uploaded to the playlist. Sync to check for new releases or assign a Video ID in Admin.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  disabled={syncing}
+                  onClick={handleManualSync}
+                  className="flex items-center gap-1 rounded-lg bg-cyan-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-cyan-300 disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} /> Sync
+                </button>
+                <button
+                  onClick={() => setShowAdmin(true)}
+                  className="rounded-lg bg-white/15 px-3 py-1 text-[11px] font-bold text-white hover:bg-white/25"
+                >
+                  Admin
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer: Multi-Version Selector + Watch Link */}
@@ -189,7 +240,9 @@ export function HologramYouTube() {
                 ))}
               </select>
             ) : (
-              <span className="font-mono text-slate-300">{track.versionLabel}</span>
+              <span className="font-mono text-slate-300">
+                {track.videoId ? `${track.versionLabel} · ${track.videoId}` : track.versionLabel}
+              </span>
             )}
           </div>
           <a

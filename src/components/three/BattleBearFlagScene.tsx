@@ -13,6 +13,7 @@ import {
   BBF_OFFICIAL_BURN_SECONDS,
   canRoleDashInBbf,
   canRoleJumpInBbf,
+  clampPositionToGenesisZone,
   clampScaleTier,
   computeAiSteer,
   createInitialRoleMovementState,
@@ -721,8 +722,13 @@ export function BattleBearFlagScene() {
         dt
       );
 
-      const nextPX = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.x + player.vx * dt));
-      const nextPZ = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.z + player.vz * dt));
+      let nextPX = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.x + player.vx * dt));
+      let nextPZ = Math.max(-HALF + 2.6, Math.min(HALF - 2.6, player.z + player.vz * dt));
+      if (player.burnTimer > 0 || player.startDelayTimer > 0) {
+        const clamped = clampPositionToGenesisZone(player.teamId, nextPX, nextPZ);
+        nextPX = clamped.x;
+        nextPZ = clamped.z;
+      }
       const pGroundY = getWalkableHeight(nextPX, nextPZ);
 
       const pGrounded = player.y <= pGroundY + 0.08 && player.vy <= 0.1;
@@ -731,8 +737,8 @@ export function BattleBearFlagScene() {
 
       if (jumpQueued.current > 0) jumpQueued.current = Math.max(0, jumpQueued.current - dt);
 
-      // STRICT RULE: Only Flag Bears can jump (and not while burned or held at kickoff)!
-      if (playerCanJump && player.burnTimer <= 0 && player.startDelayTimer <= 0) {
+      // STRICT RULE: Only Flag Bears can jump (and can still hop/roam inside spawn when burned or held)!
+      if (playerCanJump) {
         const wantsJump = jumpQueued.current > 0 || (k['Space'] && pGrounded);
         if (wantsJump && coyoteTimer.current > 0) {
           player.vy = 15.8 * playerAgility;
@@ -815,6 +821,11 @@ export function BattleBearFlagScene() {
 
         bot.x = Math.max(-HALF + 3, Math.min(HALF - 3, bot.x + bot.vx * dt));
         bot.z = Math.max(-HALF + 3, Math.min(HALF - 3, bot.z + bot.vz * dt));
+        if (bot.burnTimer > 0 || bot.startDelayTimer > 0) {
+          const clampedBot = clampPositionToGenesisZone(bot.teamId, bot.x, bot.z);
+          bot.x = clampedBot.x;
+          bot.z = clampedBot.z;
+        }
         const gY = getWalkableHeight(bot.x, bot.z);
 
         if (canRoleJumpInBbf(bot.role) && steer.wantsJump && bot.airHeight <= 0.08 && bot.burnTimer <= 0 && bot.startDelayTimer <= 0) {

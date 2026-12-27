@@ -42,6 +42,7 @@ export const BBF_DEFAULT_SCALE_TIER = 8;
 export const BBF_BASE_SPEED = 18.0; // 100% (Flora base) at 90% overall game flow speed
 export const BBF_OFFICIAL_BURN_SECONDS = 27.0;
 export const BBF_FLAG_START_DELAY_SECONDS = 10.0;
+export const BBF_GENESIS_SPAWN_RADIUS = 15.2; // Inside the 16.5-unit visual Genesis Zone ring
 export const BBF_FIRE_COOLDOWN_SECONDS = 3.0;
 export const BBF_WIND_GUST_SECONDS = 4.0;
 export const BBF_WIND_SLIDE_SECONDS = 15.0;
@@ -50,6 +51,27 @@ export const BBF_FLORA_REGROW_SECONDS = 7.0;
 export const BBF_FLORA_ROOT_SECONDS = 10.0;
 export const BBF_FLORA_SACRIFICE_RANGE = 22.0; // 10 yards around Flag Bear
 export const BBF_TAGGER_THREAT_RANGE = 11.0; // 5 yards from Flag Bear
+
+/** Clamps a position to remain strictly inside a team's corner Genesis Zone circle. */
+export function clampPositionToGenesisZone(
+  teamId: BbfTeamId,
+  x: number,
+  z: number,
+  maxRadius = BBF_GENESIS_SPAWN_RADIUS
+): { x: number; z: number } {
+  const team = BBF_TEAMS[teamId];
+  const dx = x - team.cornerX;
+  const dz = z - team.cornerZ;
+  const dist = Math.hypot(dx, dz);
+  if (dist <= maxRadius || dist < 0.0001) {
+    return { x, z };
+  }
+  const scale = maxRadius / dist;
+  return {
+    x: team.cornerX + dx * scale,
+    z: team.cornerZ + dz * scale,
+  };
+}
 
 export function clampScaleTier(tier: number): number {
   return Math.max(BBF_MIN_SCALE_TIER, Math.min(BBF_MAX_SCALE_TIER, Math.round(tier)));
@@ -90,9 +112,9 @@ export function canRoleDashInBbf(role: BbfRole): boolean {
 export function getRoleBaseSpeed(role: BbfRole): number {
   switch (role) {
     case 'flag':
-      return BBF_BASE_SPEED * 0.92; // 92% of base
+      return BBF_BASE_SPEED * 0.92 * 0.75; // 25% slower than 92% -> 69% of base
     case 'fire':
-      return BBF_BASE_SPEED * 0.92 * 1.1; // 110% of Flag Bear (101.2%)
+      return BBF_BASE_SPEED * 0.92 * 1.1; // 101.2% of base
     case 'water':
       return BBF_BASE_SPEED * 1.05; // 105% of base
     case 'wind':
@@ -134,8 +156,8 @@ export const BBF_ROLE_MATCHUP_SUMMARY: Record<
 > = {
   flag: {
     beats: 'None (Objective Runner)',
-    weakTo: 'All Elementals (27s Burn from Fire)',
-    movement: '92% speed · 10s kickoff exit delay · Free move · ONLY role that Jumps & Dashes',
+    weakTo: 'All Elementals (27s Burn in Spawn from Fire)',
+    movement: '69% speed · 10s kickoff exit delay · Free move (roams spawn when burned) · ONLY Jump & Dash',
     special: 'Unite with your allied Flag Bear INSIDE the Center Gazebo for +250 pts each.',
     canJump: true,
   },
@@ -246,20 +268,6 @@ export function applyRoleMovementPhysics(
   fieldHalf: number,
   dt: number
 ): string {
-  // Flag Bear 10-second kickoff exit hold in Genesis Zone
-  if (actor.startDelayTimer > 0) {
-    actor.vx = 0;
-    actor.vz = 0;
-    return `FLAG RELEASE ${Math.ceil(actor.startDelayTimer)}s`;
-  }
-
-  // Burned Flag Bear stuck in Genesis Zone spawn (27s sit-out)
-  if (actor.burnTimer > 0) {
-    actor.vx = 0;
-    actor.vz = 0;
-    return `BURNED ${Math.ceil(actor.burnTimer)}s`;
-  }
-
   // Rooted Flora Bear stationary for 10 seconds after automatic Sacrifice!
   if (actor.floraRootTimer > 0) {
     actor.floraRootTimer = Math.max(0, actor.floraRootTimer - dt);
@@ -268,14 +276,25 @@ export function applyRoleMovementPhysics(
     return `ROOTED ${actor.floraRootTimer.toFixed(1)}s`;
   }
 
+  // Non-flag bears cannot move if ever burned/held; Flag Bears CAN move around freely inside their Genesis Zone!
+  if (actor.role !== 'flag' && (actor.burnTimer > 0 || actor.startDelayTimer > 0)) {
+    actor.vx = 0;
+    actor.vz = 0;
+    return actor.burnTimer > 0
+      ? `BURNED ${Math.ceil(actor.burnTimer)}s`
+      : `HOLD ${Math.ceil(actor.startDelayTimer)}s`;
+  }
+
   const inputLen = Math.hypot(inputX, inputZ);
   const inDirX = inputLen > 0.05 ? inputX / inputLen : 0;
   const inDirZ = inputLen > 0.05 ? inputZ / inputLen : 0;
   const baseSpeed = getRoleBaseSpeed(actor.role) * agilityMult;
 
   if (actor.role === 'flag') {
-    // Flag Bear: 92% speed, free omni-directional movement, ONLY role allowed to Dash!
-    const dashMult = wantsDash && canRoleDashInBbf('flag') ? 1.32 : 1.0;
+    // Flag Bear: 69% speed, free omni-directional movement, ONLY role allowed to Dash!
+    // When burned (27s) or during 10s kickoff hold, can still move around freely inside their Genesis Zone spawn!
+    const inSpawnHold = actor.burnTimer > 0 || actor.startDelayTimer > 0;
+    const dashMult = !inSpawnHold && wantsDash && canRoleDashInBbf('flag') ? 1.32 : 1.0;
     const spd = baseSpeed * dashMult;
     if (inputLen > 0.05) {
       actor.vx += (inDirX * spd - actor.vx) * Math.min(1, dt * 11);
@@ -285,6 +304,8 @@ export function applyRoleMovementPhysics(
       actor.vx += (0 - actor.vx) * Math.min(1, dt * 9);
       actor.vz += (0 - actor.vz) * Math.min(1, dt * 9);
     }
+    if (actor.burnTimer > 0) return `BURNED ${Math.ceil(actor.burnTimer)}s · SPAWN ROAM`;
+    if (actor.startDelayTimer > 0) return `FLAG RELEASE ${Math.ceil(actor.startDelayTimer)}s · SPAWN ROAM`;
     return wantsDash && inputLen > 0.05 ? 'FLAG DASH' : 'FREE MOVE';
   }
 
@@ -584,7 +605,22 @@ export function computeAiSteer(
   out.wantsDash = false;
   out.wantsJump = false;
 
-  if (me.burnTimer > 0 || me.floraRootTimer > 0) return out;
+  if (me.floraRootTimer > 0) return out;
+  if (me.burnTimer > 0 || me.startDelayTimer > 0) {
+    if (me.role === 'flag') {
+      // Pace smoothly around inside own Genesis Zone ready to burst out!
+      const team = BBF_TEAMS[me.teamId];
+      const ang = time * 1.15 + me.seed;
+      const targetX = team.cornerX + Math.cos(ang) * 7.5;
+      const targetZ = team.cornerZ + Math.sin(ang) * 7.5;
+      const dx = targetX - me.x;
+      const dz = targetZ - me.z;
+      const d = Math.hypot(dx, dz) || 1;
+      out.moveX = dx / d;
+      out.moveZ = dz / d;
+    }
+    return out;
+  }
 
   const myAlliance = getTeamAlliance(me.teamId);
   let steerX = 0;
